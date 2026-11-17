@@ -4,7 +4,7 @@ import { type Citation } from '@kb/shared';
 import { AlertCircle, ChevronDown, FileText } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { Markdown } from '@/components/markdown';
+import { LazyMarkdown as Markdown } from '@/components/markdown-lazy';
 import { type UiMessage } from '@/hooks/use-chat';
 import { cn } from '@/lib/utils';
 

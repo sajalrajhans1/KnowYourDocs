@@ -2,7 +2,7 @@
 
 import { createDocumentSchema, type CreateDocumentInput } from '@kb/shared';
 import { useState } from 'react';
-import { Markdown } from '@/components/markdown';
+import { LazyMarkdown as Markdown } from '@/components/markdown-lazy';
 import { Button, ErrorNote, Input, Label, Textarea } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
 import { TagInput } from './tag-input';

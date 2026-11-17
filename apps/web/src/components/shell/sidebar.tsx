@@ -1,6 +1,14 @@
 'use client';
 
-import { BarChart3, Library, LogOut, PanelLeftClose, SquarePen, Trash2 } from 'lucide-react';
+import {
+  BarChart3,
+  Library,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
+  SquarePen,
+  Trash2,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -10,6 +18,16 @@ import { initialsFor, useAuth } from '@/lib/auth';
 import { useConversations, useDeleteConversation } from '@/lib/queries';
 import { getSupabase } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
+
+/**
+ * Sidebar that collapses like ChatGPT's: the panel's width animates while the
+ * content keeps a fixed 260px layout and is clipped, so nothing re-wraps mid-way.
+ * Every icon sits on the same vertical line (x = RAIL / 2) in both states, so
+ * icons stay put and only labels fade.
+ */
+const PANEL = 260;
+const RAIL = 56;
+const EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
 
 const NAV = [
   { href: '/', label: 'New chat', icon: SquarePen, match: (p: string) => p === '/' },
@@ -21,66 +39,101 @@ const NAV = [
   },
 ];
 
-export function Sidebar({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+/** Fades labels and panel-only content in/out with the width animation. */
+const fade = (open: boolean) =>
+  cn(
+    'transition-opacity duration-200 motion-reduce:transition-none',
+    open ? 'opacity-100 delay-75' : 'pointer-events-none opacity-0',
+  );
+
+export function Sidebar({
+  open,
+  onToggle,
+  animate,
+  offscreen = false,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  /** Off for the very first paint, so a remembered "closed" state doesn't animate. */
+  animate: boolean;
+  /** Phones: the closed panel is off-screen, so take it out of tab order and the a11y tree. */
+  offscreen?: boolean;
+}) {
   const pathname = usePathname();
 
   return (
     <aside
+      inert={offscreen}
+      style={{
+        width: open ? PANEL : RAIL,
+        transition: animate ? `width 200ms ${EASE}, translate 200ms ${EASE}` : 'none',
+      }}
       className={cn(
-        'z-40 flex h-full shrink-0 flex-col border-r border-line bg-sidebar transition-[width] duration-200 ease-out',
-        open ? 'w-[260px] max-md:fixed max-md:inset-y-0 max-md:left-0' : 'w-[60px] max-md:hidden',
+        'relative z-40 h-full shrink-0 overflow-hidden border-r border-line bg-sidebar motion-reduce:transition-none',
+        // Phones: a full-width panel that slides over the page instead of a rail.
+        'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:!w-[260px]',
+        !open && 'max-md:-translate-x-full',
       )}
     >
-      {/* Header: the logo doubles as the open/close toggle */}
-      <div
-        className={cn(
-          'flex h-14 shrink-0 items-center',
-          open ? 'justify-between px-3' : 'justify-center',
-        )}
-      >
-        <button
-          onClick={onToggle}
-          aria-label={open ? 'Close sidebar' : 'Open sidebar'}
-          title={open ? 'Close sidebar' : 'Open sidebar'}
-          className="flex h-9 items-center gap-2 rounded-lg px-1.5 text-zinc-100 hover:bg-hover"
-        >
-          <LogoMark />
-          {open && <Wordmark />}
-        </button>
-        {open && (
+      <div className="flex h-full flex-col" style={{ width: PANEL }}>
+        {/* Header: the logo is the toggle; in the rail it turns into an "open" icon on hover */}
+        <div className="relative flex h-14 shrink-0 items-center px-2">
+          <button
+            onClick={onToggle}
+            aria-label={open ? 'Close sidebar' : 'Open sidebar'}
+            title={open ? undefined : 'Open sidebar'}
+            className="group flex h-10 items-center gap-2 rounded-lg text-zinc-100 hover:bg-hover"
+          >
+            <span className="relative flex h-10 w-10 shrink-0 items-center justify-center">
+              <LogoMark
+                className={cn('transition-opacity duration-150', !open && 'group-hover:opacity-0')}
+              />
+              {!open && (
+                <PanelLeftOpen className="absolute h-[18px] w-[18px] text-zinc-300 opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
+              )}
+            </span>
+            <Wordmark className={cn('pr-2', fade(open))} />
+          </button>
           <button
             onClick={onToggle}
             aria-label="Close sidebar"
-            title="Close sidebar"
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-hover hover:text-zinc-100"
+            tabIndex={open ? 0 : -1}
+            className={cn(
+              'absolute right-2 flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-hover hover:text-zinc-100',
+              fade(open),
+            )}
           >
             <PanelLeftClose className="h-[18px] w-[18px]" />
           </button>
-        )}
+        </div>
+
+        <nav className="flex flex-col gap-0.5 px-2">
+          {NAV.map(({ href, label, icon: Icon, match }) => (
+            <Link
+              key={href}
+              href={href}
+              title={open ? undefined : label}
+              aria-label={label}
+              className={cn(
+                'flex h-10 items-center rounded-lg text-sm text-zinc-100 transition-colors hover:bg-hover',
+                open ? 'w-full' : 'w-10',
+                match(pathname) && 'bg-hover',
+              )}
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center">
+                <Icon className="h-[18px] w-[18px]" />
+              </span>
+              <span className={cn('whitespace-nowrap', fade(open))}>{label}</span>
+            </Link>
+          ))}
+        </nav>
+
+        <div className={cn('min-h-0 flex-1 overflow-y-auto', fade(open))} inert={!open}>
+          <ChatHistory />
+        </div>
+
+        <SidebarFooter open={open} />
       </div>
-
-      <nav className={cn('flex flex-col gap-0.5', open ? 'px-2' : 'items-center px-0')}>
-        {NAV.map(({ href, label, icon: Icon, match }) => (
-          <Link
-            key={href}
-            href={href}
-            title={open ? undefined : label}
-            aria-label={label}
-            className={cn(
-              'flex items-center gap-3 rounded-lg text-sm text-zinc-100 transition-colors hover:bg-hover',
-              open ? 'h-9 px-2.5' : 'h-10 w-10 justify-center',
-              match(pathname) && 'bg-hover',
-            )}
-          >
-            <Icon className="h-[18px] w-[18px] shrink-0" />
-            {open && label}
-          </Link>
-        ))}
-      </nav>
-
-      <div className="min-h-0 flex-1 overflow-y-auto">{open && <ChatHistory />}</div>
-
-      <SidebarFooter open={open} />
     </aside>
   );
 }
@@ -139,10 +192,10 @@ function SidebarFooter({ open }: { open: boolean }) {
   const { viewer } = useAuth();
 
   if (viewer === 'member') return <ProfileButton open={open} />;
-  if (viewer === 'loading' || !open) return <div className="h-3" />;
+  if (viewer === 'loading') return null;
 
   return (
-    <div className="border-t border-line p-4">
+    <div className={cn('border-t border-line p-4', fade(open))} inert={!open}>
       <p className="text-[15px] leading-snug font-semibold text-zinc-50">
         {viewer === 'guest' ? 'Keep what you’ve added' : 'Your docs, your answers'}
       </p>
@@ -186,16 +239,11 @@ function ProfileButton({ open }: { open: boolean }) {
     router.refresh();
   }
 
-  const avatar = (
-    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-600 text-xs font-semibold text-zinc-50">
-      {initialsFor(user)}
-    </span>
-  );
-
   return (
-    <div ref={ref} className={cn('relative p-2', !open && 'flex justify-center')}>
+    <div ref={ref} className="px-2 py-2">
       {menu && (
-        <div className="animate-fade-up absolute bottom-full left-2 z-50 mb-1 w-56 overflow-hidden rounded-xl border border-line bg-raised p-1 shadow-2xl shadow-black/40">
+        // Fixed, so the collapsing panel's clipping can't cut the menu off.
+        <div className="animate-fade-up fixed bottom-16 left-2 z-50 w-56 overflow-hidden rounded-xl border border-line bg-raised p-1 shadow-2xl shadow-black/40">
           <p className="truncate px-3 py-2 text-xs text-zinc-400">{user?.email}</p>
           <Link
             href="/usage"
@@ -216,13 +264,20 @@ function ProfileButton({ open }: { open: boolean }) {
         onClick={() => setMenu((v) => !v)}
         aria-label="Account menu"
         aria-expanded={menu}
+        title={open ? undefined : user?.email}
         className={cn(
-          'flex items-center gap-2.5 rounded-lg text-left hover:bg-hover',
-          open ? 'w-full px-2 py-1.5' : 'p-1',
+          'flex h-10 items-center rounded-lg text-left hover:bg-hover',
+          open ? 'w-full' : 'w-10',
         )}
       >
-        {avatar}
-        {open && <span className="min-w-0 truncate text-sm text-zinc-100">{user?.email}</span>}
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-600 text-xs font-semibold text-zinc-50">
+            {initialsFor(user)}
+          </span>
+        </span>
+        <span className={cn('min-w-0 truncate pr-2 text-sm text-zinc-100', fade(open))}>
+          {user?.email}
+        </span>
       </button>
     </div>
   );

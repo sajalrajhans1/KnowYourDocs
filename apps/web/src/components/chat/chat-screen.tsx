@@ -3,13 +3,16 @@
 import { FileText, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { CHAT_LIMITS } from '@kb/shared';
 import { PromptInput } from '@/components/ui/ai-chat-input';
+import { preloadMarkdown } from '@/components/markdown-lazy';
 import { ErrorNote, Spinner } from '@/components/ui/primitives';
 import { useChat } from '@/hooks/use-chat';
 import { useAuth } from '@/lib/auth';
+import { pickGreeting } from '@/lib/greeting';
 import { useConversation, useDocument, useDocuments } from '@/lib/queries';
+import { cn } from '@/lib/utils';
 import { MessageBubble } from './message-bubble';
 import { ModelPicker, useSelectedModel } from './model-picker';
 
@@ -36,6 +39,9 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
   useEffect(() => {
     if (pathname === '/' && activeId && !conversationId && !isStreaming) reset();
   }, [pathname, activeId, conversationId, isStreaming, reset]);
+
+  // Answers render markdown: fetch that chunk while the visitor is still typing.
+  useEffect(preloadMarkdown, []);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const lastContent = chat.messages.at(-1)?.content;
@@ -100,9 +106,7 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
       <div className="relative flex min-h-full flex-col items-center justify-center overflow-hidden px-4 pb-24">
         <HeroGlow />
         <div className="relative w-full max-w-[720px]">
-          <h1 className="mb-8 text-center font-serif text-[28px] leading-tight font-normal text-zinc-50 sm:text-[32px]">
-            What do you want to know?
-          </h1>
+          <Greeting />
           <div className="flex justify-center">
             <PromptInput
               onSubmit={send}
@@ -177,5 +181,25 @@ function DocumentsHint() {
         Add your first document. Answers come from what you add.
       </Link>
     </div>
+  );
+}
+
+/**
+ * Time-of-day greeting. Picked after mount so it uses the visitor's own clock;
+ * an invisible placeholder holds the same height so nothing shifts when it appears.
+ */
+function Greeting() {
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => setText(pickGreeting()), []);
+
+  return (
+    <h1
+      className={cn(
+        'mb-8 text-center text-[28px] leading-tight font-normal text-zinc-50 transition-opacity duration-300 sm:text-[32px]',
+        text ? 'opacity-100' : 'opacity-0',
+      )}
+    >
+      {text ?? 'What do you want to know?'}
+    </h1>
   );
 }

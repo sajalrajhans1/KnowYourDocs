@@ -9,8 +9,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
+  /* Tahoma ships with Windows and macOS: zero font downloads. Verdana and
+     DejaVu Sans are its closest relatives where it's missing (Linux, Android). */
+  --font-sans: Tahoma, Verdana, 'DejaVu Sans', 'Segoe UI', system-ui, sans-serif;
 
   --color-zinc-50: #faf9f5;
   --color-zinc-100: #f0eee6;
@@ -57,9 +58,9 @@ body {
   scrollbar-color: #484742 transparent;
 }
 
-/* Assistant answers read in a serif, interface chrome stays sans. */
+/* Assistant answers: a little more line height than the interface, for reading. */
 .prose-answer {
-  @apply font-serif text-[15.5px] leading-[1.7] text-zinc-100;
+  @apply text-[15px] leading-[1.7] text-zinc-100;
 }
 
 @keyframes fade-up {

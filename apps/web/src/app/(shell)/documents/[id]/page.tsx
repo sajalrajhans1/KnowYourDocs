@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { DocumentEditor } from '@/components/documents/document-editor';
 import { StatusBadge, TagPill } from '@/components/documents/status-badge';
-import { Markdown } from '@/components/markdown';
+import { LazyMarkdown as Markdown } from '@/components/markdown-lazy';
 import { Button, ErrorNote, Spinner } from '@/components/ui/primitives';
 import {
   useDeleteDocument,
@@ -63,7 +63,7 @@ export default function DocumentPage() {
 
       {editing ? (
         <>
-          <h1 className="mb-6 font-serif text-[30px] leading-tight text-zinc-50">Edit document</h1>
+          <h1 className="mb-6 text-[30px] leading-tight text-zinc-50">Edit document</h1>
           <DocumentEditor
             initial={{ title: doc.title, content: doc.content, tags: doc.tags }}
             submitLabel="Save changes"
@@ -88,7 +88,7 @@ export default function DocumentPage() {
         <article>
           <header className="mb-6 border-b border-zinc-200 pb-5 dark:border-zinc-800">
             <div className="flex items-start justify-between gap-4">
-              <h1 className="font-serif text-[30px] leading-tight text-zinc-50">{doc.title}</h1>
+              <h1 className="text-[30px] leading-tight text-zinc-50">{doc.title}</h1>
               <div className="flex shrink-0 gap-1">
                 <Link href={`/?doc=${doc.id}`}>
                   <Button variant="secondary" size="sm">

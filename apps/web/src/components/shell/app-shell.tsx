@@ -27,12 +27,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
+  const [animate, setAnimate] = useState(false);
 
-  // Restore the user's choice; default to closed on small screens.
+  // Restore the user's choice (closed by default on small screens), then turn
+  // on animations, so a remembered state is applied instantly, not animated.
   useEffect(() => {
     const mobile = window.matchMedia('(max-width: 767px)').matches;
     setIsMobile(mobile);
     setOpen(mobile ? false : (readStoredOpen() ?? true));
+    const frame = requestAnimationFrame(() => setAnimate(true));
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   // On mobile the panel overlays the page, so close it after navigating.
@@ -54,9 +58,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     });
   }, [isMobile]);
 
+  // Same shortcut as ChatGPT: Ctrl/Cmd + Shift + S toggles the sidebar.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        toggle();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [toggle]);
+
   return (
     <div className="flex h-full overflow-hidden bg-canvas">
-      <Sidebar open={open} onToggle={toggle} />
+      <Sidebar open={open} onToggle={toggle} animate={animate} offscreen={isMobile && !open} />
       {isMobile && open && (
         <button
           aria-label="Close sidebar"
