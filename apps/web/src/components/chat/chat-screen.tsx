@@ -1,6 +1,6 @@
 'use client';
 
-import { FileText, KeyRound, Loader2, PenLine, Plus, Upload, X } from 'lucide-react';
+import { FileText, KeyRound, Loader2, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -15,6 +15,7 @@ import { pickGreeting } from '@/lib/greeting';
 import { firstName } from '@/lib/profile';
 import { useAiSettings, useConversation, useDocument, useDocuments } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { UploadGlyph, WriteGlyph } from './doc-glyphs';
 import { MessageBubble } from './message-bubble';
 import { ModelPicker, useSelectedModel } from './model-picker';
 
@@ -246,7 +247,7 @@ function DocumentsHint({ onUpload, isUploading }: { onUpload: () => void; isUplo
   }
 
   const option =
-    'flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-hover focus-visible:bg-hover outline-none';
+    'group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-hover focus-visible:bg-hover outline-none';
 
   return (
     <div
@@ -286,8 +287,8 @@ function DocumentsHint({ onUpload, isUploading }: { onUpload: () => void; isUplo
               onClick={() => setOpen(false)}
               className={option}
             >
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
-                <PenLine className="h-4 w-4" />
+              <span className="flex shrink-0 items-center justify-center">
+                <WriteGlyph />
               </span>
               <span>
                 <span className="block text-sm font-medium text-zinc-50">Make a document</span>
@@ -303,8 +304,8 @@ function DocumentsHint({ onUpload, isUploading }: { onUpload: () => void; isUplo
               }}
               className={option}
             >
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
-                <Upload className="h-4 w-4" />
+              <span className="flex shrink-0 items-center justify-center">
+                <UploadGlyph />
               </span>
               <span>
                 <span className="block text-sm font-medium text-zinc-50">Upload a document</span>
