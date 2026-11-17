@@ -1,4 +1,4 @@
-import { loadAiConfig, type AiConfig } from './config';
+import { loadAiConfig, type AiConfig, type ChatModelConfig } from './config';
 import { FallbackChatModel, type FallbackEvent } from './fallback';
 import {
   OpenAICompatibleChatModel,
@@ -15,13 +15,16 @@ export * from './fallback';
 export * from './openai-compatible';
 
 export interface AiModels {
+  /** The default chat model (`AI_CHAT_MODEL`). */
   chat: ChatModel;
+  /** Every user-selectable chat model, keyed by model id (`AI_CHAT_MODELS`). */
+  chatModels: ReadonlyMap<string, ChatModel>;
   embedding: EmbeddingModel;
   config: AiConfig;
 }
 
 export interface CreateAiModelsOptions extends AdapterOptions {
-  /** Called when the chat chain skips an overloaded model (for logging/metrics). */
+  /** Called when a chat chain skips an overloaded model (for logging/metrics). */
   onChatFallback?: (event: FallbackEvent) => void;
 }
 
@@ -31,16 +34,30 @@ export function createAiModels(
   options: CreateAiModelsOptions = {},
 ): AiModels {
   const config = loadAiConfig(env);
-  const primary = new OpenAICompatibleChatModel(config.chat, options);
-  const fallbacks = config.chat.fallbackModels.map(
-    (model) => new OpenAICompatibleChatModel({ ...config.chat, model }, options),
+
+  const chatModels = new Map(
+    config.chat.selectableModels.map(({ id }) => [id, buildChatChain(config.chat, id, options)]),
   );
 
   return {
     config,
-    chat: fallbacks.length
-      ? new FallbackChatModel([primary, ...fallbacks], options.onChatFallback)
-      : primary,
+    chat: chatModels.get(config.chat.model)!,
+    chatModels,
     embedding: new OpenAICompatibleEmbeddingModel(config.embedding, options),
   };
+}
+
+/** The chosen model first, then the configured fallbacks (minus itself). */
+function buildChatChain(
+  base: ChatModelConfig,
+  model: string,
+  options: CreateAiModelsOptions,
+): ChatModel {
+  const create = (m: string): ChatModel =>
+    new OpenAICompatibleChatModel({ ...base, model: m }, options);
+  const fallbacks = base.fallbackModels.filter((m) => m !== model).map(create);
+  const primary = create(model);
+  return fallbacks.length
+    ? new FallbackChatModel([primary, ...fallbacks], options.onChatFallback)
+    : primary;
 }

@@ -3,7 +3,10 @@
 import { type ChatMessageDto } from '@kb/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { ApiError, api } from '@/lib/api';
+import { AccountRequiredError } from '@/lib/auth';
 import { keys } from '@/lib/queries';
 
 export interface UiMessage extends ChatMessageDto {
@@ -33,6 +36,7 @@ export function useChat(
   initialMessages: ChatMessageDto[] | undefined,
 ) {
   const qc = useQueryClient();
+  const router = useRouter();
   const [messages, setMessages] = useState<UiMessage[]>(initialMessages ?? []);
   const [activeId, setActiveId] = useState(conversationId);
   const [isStreaming, setStreaming] = useState(false);
@@ -51,7 +55,7 @@ export function useChat(
     setMessages((list) => list.map((m) => (m.id === id ? update(m) : m)));
 
   const send = useCallback(
-    async (text: string, documentIds?: string[]) => {
+    async (text: string, options: { documentIds?: string[]; model?: string } = {}) => {
       const content = text.trim();
       if (!content || isStreaming) return;
 
@@ -66,7 +70,12 @@ export function useChat(
 
       try {
         for await (const event of api.chat(
-          { conversationId: activeId, message: content, documentIds },
+          {
+            conversationId: activeId,
+            message: content,
+            documentIds: options.documentIds,
+            model: options.model,
+          },
           controller.signal,
         )) {
           switch (event.type) {
@@ -98,6 +107,13 @@ export function useChat(
           }
         }
       } catch (error) {
+        if (error instanceof AccountRequiredError) {
+          // Guest sessions are switched off on this deployment: ask for an account.
+          setMessages((list) => list.filter((m) => m.id !== user.id && m.id !== assistantId));
+          toast.message('Create a free account to start chatting with your documents.');
+          router.push('/login?mode=signup');
+          return;
+        }
         const aborted = error instanceof DOMException && error.name === 'AbortError';
         patch(assistantId, (m) => ({
           ...m,
@@ -119,7 +135,7 @@ export function useChat(
         abortRef.current = null;
       }
     },
-    [activeId, isStreaming, qc],
+    [activeId, isStreaming, qc, router],
   );
 
   const stop = useCallback(() => abortRef.current?.abort(), []);

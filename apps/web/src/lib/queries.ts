@@ -7,6 +7,7 @@ import {
 } from '@kb/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
+import { useAuth } from './auth';
 
 /** Centralised query keys: one place to reason about cache invalidation. */
 export const keys = {
@@ -16,12 +17,15 @@ export const keys = {
   conversations: ['conversations'] as const,
   conversation: (id: string) => ['conversations', id] as const,
   usage: (days: number) => ['usage', days] as const,
+  models: ['models'] as const,
 };
 
 const isIndexing = (status?: string) => status === 'pending' || status === 'processing';
 
 export function useDocuments(params: { q?: string; tag?: string }) {
+  const { hasSession } = useAuth();
   return useQuery({
+    enabled: hasSession,
     queryKey: keys.documentList(params),
     queryFn: () => api.documents.list(params),
     placeholderData: (previous) => previous,
@@ -32,10 +36,11 @@ export function useDocuments(params: { q?: string; tag?: string }) {
 }
 
 export function useDocument(id: string | undefined) {
+  const { hasSession } = useAuth();
   return useQuery({
     queryKey: keys.document(id ?? ''),
     queryFn: () => api.documents.get(id!),
-    enabled: Boolean(id),
+    enabled: hasSession && Boolean(id),
     refetchInterval: (query) => (isIndexing(query.state.data?.ingestionStatus) ? 1500 : false),
   });
 }
@@ -82,14 +87,20 @@ export function useReindexDocument(id: string) {
 }
 
 export function useConversations() {
-  return useQuery({ queryKey: keys.conversations, queryFn: api.conversations.list });
+  const { hasSession } = useAuth();
+  return useQuery({
+    queryKey: keys.conversations,
+    queryFn: api.conversations.list,
+    enabled: hasSession,
+  });
 }
 
 export function useConversation(id: string | undefined) {
+  const { hasSession } = useAuth();
   return useQuery({
     queryKey: keys.conversation(id ?? ''),
     queryFn: () => api.conversations.get(id!),
-    enabled: Boolean(id),
+    enabled: hasSession && Boolean(id),
     staleTime: Infinity, // the chat view owns updates for the open conversation
   });
 }
@@ -106,5 +117,15 @@ export function useDeleteConversation() {
 }
 
 export function useUsage(days: number) {
-  return useQuery({ queryKey: keys.usage(days), queryFn: () => api.usage(days) });
+  const { hasSession } = useAuth();
+  return useQuery({
+    queryKey: keys.usage(days),
+    queryFn: () => api.usage(days),
+    enabled: hasSession,
+  });
+}
+
+/** Public: the model picker renders before anyone signs in. */
+export function useModels() {
+  return useQuery({ queryKey: keys.models, queryFn: api.models, staleTime: 10 * 60_000 });
 }

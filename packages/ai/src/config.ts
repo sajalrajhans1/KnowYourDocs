@@ -26,6 +26,13 @@ export interface ChatModelConfig extends EndpointConfig {
   reasoningEffort: ReasoningEffort | undefined;
   /** Same endpoint, other models: tried in order when the primary is overloaded. */
   fallbackModels: string[];
+  /** Models end users may pick (an allow-list). The first one is `model`, the default. */
+  selectableModels: SelectableModel[];
+}
+
+export interface SelectableModel {
+  id: string;
+  label: string;
 }
 
 export interface EmbeddingModelConfig extends EndpointConfig {
@@ -68,6 +75,20 @@ const envSchema = z.object({
   AI_CHAT_HEADERS: headersSchema,
   AI_CHAT_STREAM_USAGE: optionalString.pipe(z.stringbool().optional()),
   AI_CHAT_REASONING_EFFORT: optionalString.pipe(z.enum(REASONING_EFFORTS).optional()),
+  // "id" or "id=Label", comma separated.
+  AI_CHAT_MODELS: z
+    .string()
+    .optional()
+    .transform((v) =>
+      (v ?? '')
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+        .map((entry): SelectableModel => {
+          const [id = '', label] = entry.split('=').map((s) => s.trim());
+          return { id, label: label || prettifyModelId(id) };
+        }),
+    ),
   AI_CHAT_FALLBACK_MODELS: z
     .string()
     .optional()
@@ -152,6 +173,13 @@ export function loadAiConfig(env: Env): AiConfig {
       streamUsage: e.AI_CHAT_STREAM_USAGE ?? chatPreset.supportsStreamUsage,
       reasoningEffort: e.AI_CHAT_REASONING_EFFORT,
       fallbackModels: e.AI_CHAT_FALLBACK_MODELS.filter((m) => m !== e.AI_CHAT_MODEL),
+      selectableModels: dedupeModels([
+        e.AI_CHAT_MODELS.find((m) => m.id === e.AI_CHAT_MODEL) ?? {
+          id: e.AI_CHAT_MODEL,
+          label: prettifyModelId(e.AI_CHAT_MODEL),
+        },
+        ...e.AI_CHAT_MODELS,
+      ]),
     },
     embedding: {
       ...shared,
@@ -167,4 +195,19 @@ export function loadAiConfig(env: Env): AiConfig {
       documentPrefix: e.AI_EMBEDDING_DOCUMENT_PREFIX,
     },
   };
+}
+
+/** "gemini-3.5-flash-lite" -> "Gemini 3.5 Flash Lite"; "meta-llama/llama-3.3-70b" -> "Llama 3.3 70b". */
+export function prettifyModelId(id: string): string {
+  const name = id.split('/').at(-1) ?? id;
+  return name
+    .split(/[-_]/)
+    .filter(Boolean)
+    .map((part) => (/^[a-z]/.test(part) ? part[0]!.toUpperCase() + part.slice(1) : part))
+    .join(' ');
+}
+
+function dedupeModels(models: SelectableModel[]): SelectableModel[] {
+  const seen = new Set<string>();
+  return models.filter((m) => !seen.has(m.id) && Boolean(seen.add(m.id)));
 }

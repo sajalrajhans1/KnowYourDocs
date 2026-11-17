@@ -12,14 +12,14 @@ export default function NewDocumentPage() {
   const create = useCreateDocument();
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-8">
+    <div className="mx-auto max-w-3xl px-4 pt-16 pb-12 sm:px-6">
       <Link
         href="/documents"
         className="mb-4 inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
       >
         <ArrowLeft className="h-4 w-4" /> Documents
       </Link>
-      <h1 className="mb-6 text-2xl font-semibold">New document</h1>
+      <h1 className="mb-6 font-serif text-[30px] leading-tight text-zinc-50">New document</h1>
       <DocumentEditor
         submitLabel="Create document"
         saving={create.isPending}

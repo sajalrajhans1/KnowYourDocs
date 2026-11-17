@@ -14,7 +14,7 @@ export function Markdown({
   return (
     <div
       className={cn(
-        'prose prose-zinc prose-sm max-w-none dark:prose-invert prose-pre:bg-zinc-900 prose-pre:text-zinc-100',
+        'prose prose-sm max-w-none prose-invert prose-p:my-3 prose-pre:rounded-xl prose-pre:border prose-pre:border-line prose-pre:bg-sidebar prose-code:font-mono prose-a:text-accent prose-strong:text-zinc-50 prose-li:my-1',
         className,
       )}
     >

@@ -22,6 +22,8 @@ const nextConfig: NextConfig = {
   // Inlined into every bundle: client, server and middleware (edge).
   env: publicEnv,
   transpilePackages: ['@kb/shared'],
+  // Keep the dev badge out of screenshots and recordings.
+  devIndicators: false,
 };
 
 export default nextConfig;

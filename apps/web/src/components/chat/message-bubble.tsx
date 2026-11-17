@@ -22,7 +22,7 @@ export function MessageBubble({ message }: { message: UiMessage }) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[80%] rounded-2xl rounded-br-md bg-zinc-900 px-4 py-2.5 text-sm whitespace-pre-wrap text-white dark:bg-zinc-100 dark:text-zinc-900">
+        <div className="animate-fade-up max-w-[80%] rounded-3xl bg-hover px-5 py-2.5 text-[15px] leading-6 whitespace-pre-wrap text-zinc-50">
           {message.content}
         </div>
       </div>
@@ -44,14 +44,14 @@ function AssistantMessage({ message }: { message: UiMessage }) {
   const thinking = message.pending && !message.content;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
       {thinking ? (
-        <div className="flex items-center gap-1.5 py-2 text-sm text-zinc-500">
+        <div className="flex items-center gap-2 py-1 text-sm text-zinc-400">
           <span className="flex gap-1">
             {[0, 150, 300].map((delay) => (
               <span
                 key={delay}
-                className="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-400"
+                className="h-1.5 w-1.5 animate-bounce rounded-full bg-accent"
                 style={{ animationDelay: `${delay}ms` }}
               />
             ))}
@@ -63,6 +63,7 @@ function AssistantMessage({ message }: { message: UiMessage }) {
       ) : (
         message.content && (
           <Markdown
+            className="prose-answer"
             components={{
               a: ({ href, children }) => {
                 const n = href?.startsWith('#cite-') ? Number(href.slice(6)) : null;
@@ -78,7 +79,7 @@ function AssistantMessage({ message }: { message: UiMessage }) {
                   <Link
                     href={`/documents/${source.documentId}`}
                     title={`${source.documentTitle}${source.heading ? ` › ${source.heading}` : ''}\n\n${source.snippet}`}
-                    className="mx-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded bg-zinc-200 px-1 align-text-top text-[10px] font-semibold text-zinc-700 no-underline hover:bg-zinc-900 hover:text-white dark:bg-zinc-700 dark:text-zinc-200"
+                    className="mx-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-soft px-1 align-[2px] font-sans text-[10.5px] font-semibold text-accent no-underline transition-colors hover:bg-accent hover:text-white"
                   >
                     {n}
                   </Link>
@@ -92,7 +93,7 @@ function AssistantMessage({ message }: { message: UiMessage }) {
       )}
 
       {message.error && (
-        <div className="flex items-center gap-2 text-sm text-red-600 dark:text-red-400">
+        <div className="flex items-center gap-2 text-sm text-red-400">
           <AlertCircle className="h-4 w-4" /> {message.error}
         </div>
       )}
@@ -108,7 +109,7 @@ function Sources({ sources }: { sources: Citation[] }) {
     <div className="text-sm">
       <button
         onClick={() => setOpen(!open)}
-        className="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+        className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs font-medium text-zinc-400 transition-colors hover:border-zinc-600 hover:text-zinc-100"
       >
         {sources.length} {sources.length === 1 ? 'source' : 'sources'}
         <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-180')} />
@@ -118,13 +119,13 @@ function Sources({ sources }: { sources: Citation[] }) {
           {sources.map((s) => (
             <li
               key={s.chunkId}
-              className="rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900"
+              className="animate-fade-up rounded-xl border border-line bg-raised p-3.5"
             >
               <Link
                 href={`/documents/${s.documentId}`}
-                className="flex items-center gap-1.5 text-xs font-medium hover:underline"
+                className="flex items-center gap-1.5 text-xs font-medium text-zinc-100 hover:underline"
               >
-                <span className="flex h-4 min-w-4 items-center justify-center rounded bg-zinc-200 px-1 text-[10px] dark:bg-zinc-700">
+                <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-soft px-1 text-[10.5px] font-semibold text-accent">
                   {s.index}
                 </span>
                 <FileText className="h-3.5 w-3.5 text-zinc-400" />
@@ -134,7 +135,7 @@ function Sources({ sources }: { sources: Citation[] }) {
                   {Math.round(s.similarity * 100)}% match
                 </span>
               </Link>
-              <p className="mt-1.5 line-clamp-4 text-xs whitespace-pre-wrap text-zinc-500">
+              <p className="mt-2 line-clamp-4 text-xs leading-relaxed whitespace-pre-wrap text-zinc-400">
                 {s.snippet}
               </p>
             </li>

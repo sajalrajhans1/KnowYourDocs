@@ -10,6 +10,8 @@ export const chatRequestSchema = z.object({
   message: z.string().trim().min(1, 'Message is required').max(CHAT_LIMITS.messageMax),
   /** Optionally restrict retrieval to these documents. */
   documentIds: z.array(z.uuid()).max(50).optional(),
+  /** One of the ids from `GET /api/models`; omit for the server default. */
+  model: z.string().trim().min(1).max(120).optional(),
 });
 export type ChatRequest = z.output<typeof chatRequestSchema>;
 
@@ -68,3 +70,14 @@ export type ChatStreamEvent =
   | { type: 'delta'; text: string }
   | { type: 'done'; message: ChatMessageDto }
   | { type: 'error'; code: string; message: string };
+
+/** `GET /api/models`: the chat models a user may pick. */
+export interface ChatModelOption {
+  id: string;
+  label: string;
+}
+
+export interface ModelsResponse {
+  defaultModel: string;
+  models: ChatModelOption[];
+}

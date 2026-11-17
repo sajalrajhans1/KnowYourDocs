@@ -199,3 +199,25 @@ describe('chat fallback config', () => {
     expect(createAiModels(geminiEnv).chat.constructor.name).toBe('OpenAICompatibleChatModel');
   });
 });
+
+describe('selectable chat models', () => {
+  it('exposes an allow-list with the default first and readable labels', () => {
+    const models = createAiModels({
+      ...geminiEnv,
+      AI_CHAT_MODEL: 'gemini-3.5-flash-lite',
+      AI_CHAT_MODELS: 'gemini-3.8-flash=Gemini 3.8 Flash (smarter), gemini-3.5-flash-lite',
+      AI_CHAT_FALLBACK_MODELS: 'gemini-3.1-flash-lite',
+    });
+    expect(models.config.chat.selectableModels).toEqual([
+      { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite' },
+      { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (smarter)' },
+    ]);
+    expect([...models.chatModels.keys()]).toEqual(['gemini-3.5-flash-lite', 'gemini-3.8-flash']);
+    expect(models.chat.info.id).toBe('gemini/gemini-3.5-flash-lite');
+    expect(models.chatModels.get('gemini-3.8-flash')?.info.id).toBe('gemini/gemini-3.8-flash');
+  });
+
+  it('defaults to just the configured model', () => {
+    expect(createAiModels(geminiEnv).config.chat.selectableModels).toHaveLength(1);
+  });
+});

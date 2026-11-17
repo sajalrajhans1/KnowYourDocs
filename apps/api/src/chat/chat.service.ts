@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { type ChatMessage, type ChatModel, isAiError } from '@kb/ai';
 import { buildRagMessages, buildRetrievalQuery } from '@kb/rag';
 import {
@@ -9,7 +9,7 @@ import {
   type ConversationSummary,
 } from '@kb/shared';
 import { type AuthContext } from '../auth/auth';
-import { CHAT_MODEL } from '../ai/ai.module';
+import { ChatModelRegistry } from '../ai/chat-model-registry';
 import { ConversationsService } from './conversations.service';
 import { RetrievalService, toCitations } from './retrieval.service';
 
@@ -22,6 +22,8 @@ export interface PreparedTurn {
   userMessage: ChatMessageDto;
   citations: Citation[];
   prompt: ChatMessage[];
+  /** The model the user picked (or the default), resolved against the allow-list. */
+  model: ChatModel;
 }
 
 @Injectable()
@@ -29,7 +31,7 @@ export class ChatService {
   private readonly logger = new Logger(ChatService.name);
 
   constructor(
-    @Inject(CHAT_MODEL) private readonly chat: ChatModel,
+    private readonly models: ChatModelRegistry,
     private readonly retrieval: RetrievalService,
     private readonly conversations: ConversationsService,
   ) {}
@@ -44,6 +46,8 @@ export class ChatService {
     request: ChatRequest,
     signal: AbortSignal,
   ): Promise<PreparedTurn> {
+    // Reject an unknown model before doing any work.
+    const model = this.models.resolve(request.model);
     const existing = request.conversationId
       ? await this.conversations.getSummary(auth, request.conversationId)
       : null;
@@ -78,7 +82,7 @@ export class ChatService {
       history,
     });
 
-    return { conversation, userMessage, citations, prompt };
+    return { conversation, userMessage, citations, prompt, model };
   }
 
   /** Phase 2 — streams the answer, then persists it with citations and token usage. */
@@ -97,7 +101,7 @@ export class ChatService {
 
     let answer = '';
     try {
-      for await (const chunk of this.chat.stream({
+      for await (const chunk of turn.model.stream({
         messages: turn.prompt,
         temperature: ANSWER_TEMPERATURE,
         signal,
@@ -126,7 +130,7 @@ export class ChatService {
             role: 'assistant',
             content: `${answer}\n\n_(response interrupted)_`,
             sources: turn.citations,
-            model: this.chat.info.id,
+            model: turn.model.info.id,
           })
           .catch((e: unknown) => this.logger.error('Failed to save partial answer', e));
       }

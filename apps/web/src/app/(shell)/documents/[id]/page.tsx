@@ -35,7 +35,7 @@ export default function DocumentPage() {
   }
   if (error || !doc) {
     return (
-      <div className="mx-auto max-w-3xl px-6 py-8">
+      <div className="mx-auto max-w-3xl px-4 pt-16 pb-12 sm:px-6">
         <ErrorNote>{error?.message ?? 'Document not found'}</ErrorNote>
       </div>
     );
@@ -53,7 +53,7 @@ export default function DocumentPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-8">
+    <div className="mx-auto max-w-3xl px-4 pt-16 pb-12 sm:px-6">
       <Link
         href="/documents"
         className="mb-4 inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
@@ -63,7 +63,7 @@ export default function DocumentPage() {
 
       {editing ? (
         <>
-          <h1 className="mb-6 text-2xl font-semibold">Edit document</h1>
+          <h1 className="mb-6 font-serif text-[30px] leading-tight text-zinc-50">Edit document</h1>
           <DocumentEditor
             initial={{ title: doc.title, content: doc.content, tags: doc.tags }}
             submitLabel="Save changes"
@@ -88,9 +88,9 @@ export default function DocumentPage() {
         <article>
           <header className="mb-6 border-b border-zinc-200 pb-5 dark:border-zinc-800">
             <div className="flex items-start justify-between gap-4">
-              <h1 className="text-2xl font-semibold">{doc.title}</h1>
+              <h1 className="font-serif text-[30px] leading-tight text-zinc-50">{doc.title}</h1>
               <div className="flex shrink-0 gap-1">
-                <Link href={`/chat?doc=${doc.id}`}>
+                <Link href={`/?doc=${doc.id}`}>
                   <Button variant="secondary" size="sm">
                     <MessageSquare className="h-4 w-4" /> Ask
                   </Button>

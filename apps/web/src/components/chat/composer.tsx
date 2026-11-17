@@ -3,42 +3,48 @@
 import { CHAT_LIMITS } from '@kb/shared';
 import { ArrowUp, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/primitives';
+import { cn } from '@/lib/utils';
 
+/** The message box: grows with its content, Enter sends, one send/stop button. */
 export function Composer({
   onSend,
   onStop,
   isStreaming,
   placeholder,
+  autoFocus,
 }: {
   onSend: (text: string) => void;
   onStop: () => void;
   isStreaming: boolean;
   placeholder: string;
+  autoFocus?: boolean;
 }) {
   const [text, setText] = useState('');
   const ref = useRef<HTMLTextAreaElement>(null);
+  const canSend = text.trim().length > 0 && !isStreaming;
 
-  // Auto-grow up to ~8 lines.
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
   }, [text]);
 
   function submit() {
-    if (!text.trim() || isStreaming) return;
+    if (!canSend) return;
     onSend(text);
     setText('');
   }
 
   return (
-    <div className="flex items-end gap-2 rounded-2xl border border-zinc-200 bg-white p-2 shadow-sm focus-within:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900">
+    <div
+      onClick={() => ref.current?.focus()}
+      className="flex cursor-text items-end gap-2 rounded-[28px] border border-line bg-raised py-2.5 pr-2.5 pl-5 shadow-[0_8px_30px_-12px_rgb(0_0_0/0.5)] transition-colors focus-within:border-zinc-600"
+    >
       <textarea
         ref={ref}
         rows={1}
-        autoFocus
+        autoFocus={autoFocus}
         value={text}
         maxLength={CHAT_LIMITS.messageMax}
         onChange={(e) => setText(e.target.value)}
@@ -49,16 +55,33 @@ export function Composer({
           }
         }}
         placeholder={placeholder}
-        className="max-h-[200px] flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-zinc-400"
+        aria-label="Message"
+        className="max-h-[220px] min-h-9 flex-1 resize-none bg-transparent py-1.5 text-[15px] leading-6 text-zinc-50 outline-none placeholder:text-zinc-500"
       />
       {isStreaming ? (
-        <Button size="icon" variant="secondary" onClick={onStop} aria-label="Stop generating">
+        <button
+          type="button"
+          onClick={onStop}
+          aria-label="Stop generating"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-50 text-zinc-950 transition-colors hover:bg-zinc-200"
+        >
           <Square className="h-3.5 w-3.5 fill-current" />
-        </Button>
+        </button>
       ) : (
-        <Button size="icon" onClick={submit} disabled={!text.trim()} aria-label="Send">
-          <ArrowUp className="h-4 w-4" />
-        </Button>
+        <button
+          type="button"
+          onClick={submit}
+          disabled={!canSend}
+          aria-label="Send message"
+          className={cn(
+            'flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors',
+            canSend
+              ? 'bg-accent text-white hover:bg-accent-hover'
+              : 'cursor-default bg-zinc-700 text-zinc-400',
+          )}
+        >
+          <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2.25} />
+        </button>
       )}
     </div>
   );

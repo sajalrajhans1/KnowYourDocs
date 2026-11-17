@@ -1,11 +1,11 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 
-const PUBLIC_PATHS = ['/login', '/auth'];
-
 /**
- * Refreshes the Supabase session cookie on every navigation and keeps signed-out
- * users on /login. (Authorization of data is enforced by the API + RLS; this is UX.)
+ * Keeps the Supabase session cookie fresh on every navigation. Pages are
+ * public (visitors can try the app as a guest), so nothing is gated here:
+ * data access is enforced by the API and Postgres RLS. The only redirect
+ * sends signed-in members away from the login page.
  */
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -29,18 +29,10 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname } = request.nextUrl;
-  const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-
-  if (!user && !isPublic) {
+  if (user && !user.is_anonymous && request.nextUrl.pathname === '/login') {
     const url = request.nextUrl.clone();
-    url.pathname = '/login';
+    url.pathname = '/';
     url.search = '';
-    return NextResponse.redirect(url);
-  }
-  if (user && pathname === '/login') {
-    const url = request.nextUrl.clone();
-    url.pathname = '/documents';
     return NextResponse.redirect(url);
   }
   return response;

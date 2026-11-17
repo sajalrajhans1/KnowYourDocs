@@ -1,10 +1,40 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
 
-@custom-variant dark (@media (prefers-color-scheme: dark));
+/*
+ * KnowYourDocs is a dark-first app. The `dark` variant is always on (the <html>
+ * element carries .dark), and the zinc scale is remapped to warm neutrals so
+ * every existing `zinc-*` utility picks up the palette.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
+
+  --color-zinc-50: #faf9f5;
+  --color-zinc-100: #f0eee6;
+  --color-zinc-200: #dedcd1;
+  --color-zinc-300: #c2c0b6;
+  --color-zinc-400: #9c9a92;
+  --color-zinc-500: #7a7870;
+  --color-zinc-600: #5d5b55;
+  --color-zinc-700: #484742;
+  --color-zinc-800: #3a3936;
+  --color-zinc-900: #30302e;
+  --color-zinc-950: #262624;
+
+  /* Surfaces */
+  --color-canvas: #262624;
+  --color-sidebar: #1f1e1d;
+  --color-raised: #30302e;
+  --color-hover: #3a3936;
+  --color-line: rgb(222 220 209 / 0.1);
+
+  /* One accent, taken from the blue glow in the brand reference */
+  --color-accent: #4b8bf5;
+  --color-accent-hover: #6ba1f7;
+  --color-accent-soft: rgb(75 139 245 / 0.14);
 }
 
 html,
@@ -13,5 +43,51 @@ body {
 }
 
 body {
-  @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+  @apply bg-canvas font-sans text-zinc-100 antialiased;
+  color-scheme: dark;
+}
+
+::selection {
+  background: rgb(75 139 245 / 0.35);
+}
+
+/* Quiet scrollbars, like the reference apps */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #484742 transparent;
+}
+
+/* Assistant answers read in a serif, interface chrome stays sans. */
+.prose-answer {
+  @apply font-serif text-[15.5px] leading-[1.7] text-zinc-100;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up {
+    animation: none;
+  }
+}
+
+/* One focus style everywhere: visible for keyboard users, none for mouse clicks. */
+:focus-visible {
+  outline: 2px solid rgb(75 139 245 / 0.7);
+  outline-offset: 2px;
+}
+:focus:not(:focus-visible) {
+  outline: none;
 }

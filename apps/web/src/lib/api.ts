@@ -7,9 +7,11 @@ import {
   type DocumentDetail,
   type DocumentSummary,
   isApiErrorBody,
+  type ModelsResponse,
   type UpdateDocumentInput,
   type UsageSummary,
 } from '@kb/shared';
+import { ensureSession } from './auth';
 import { env } from './env';
 import { getSupabase } from './supabase/client';
 
@@ -23,29 +25,39 @@ export class ApiError extends Error {
   }
 }
 
-async function authHeaders(): Promise<Record<string, string>> {
-  const { data } = await getSupabase().auth.getSession();
-  const token = data.session?.access_token;
-  if (!token)
-    throw new ApiError(401, 'unauthenticated', 'Your session has expired. Sign in again.');
-  return { Authorization: `Bearer ${token}` };
+/**
+ * - `session`: needs an existing session (reads of the visitor's own data).
+ * - `ensure`: creates a guest session if there is none (first message, first document).
+ * - `public`: no token at all.
+ */
+type AuthMode = 'session' | 'ensure' | 'public';
+
+async function authHeaders(mode: AuthMode): Promise<Record<string, string>> {
+  if (mode === 'public') return {};
+  const session =
+    mode === 'ensure'
+      ? await ensureSession()
+      : (await getSupabase().auth.getSession()).data.session;
+  if (!session) throw new ApiError(401, 'unauthenticated', 'Sign in to continue.');
+  return { Authorization: `Bearer ${session.access_token}` };
 }
 
-async function request(path: string, init: RequestInit = {}): Promise<Response> {
+async function request(
+  path: string,
+  init: RequestInit = {},
+  mode: AuthMode = 'session',
+): Promise<Response> {
+  const headers = {
+    ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(await authHeaders(mode)),
+    ...init.headers,
+  };
   let res: Response;
   try {
-    res = await fetch(`${env.apiUrl}${path}`, {
-      ...init,
-      headers: {
-        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-        ...(await authHeaders()),
-        ...init.headers,
-      },
-    });
+    res = await fetch(`${env.apiUrl}${path}`, { ...init, headers });
   } catch (error) {
-    if (error instanceof ApiError) throw error;
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new ApiError(0, 'network_error', 'Cannot reach the API. Is it running?');
+    throw new ApiError(0, 'network_error', 'Cannot reach the server. Please try again.');
   }
   if (!res.ok) {
     const body: unknown = await res.json().catch(() => null);
@@ -55,13 +67,15 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   return res;
 }
 
-async function json<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await request(path, init);
+async function json<T>(path: string, init?: RequestInit, mode?: AuthMode): Promise<T> {
+  const res = await request(path, init, mode);
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
 /** Typed client for the NestJS API. Contracts come from @kb/shared. */
 export const api = {
+  models: () => json<ModelsResponse>('/models', undefined, 'public'),
+
   documents: {
     list: (params: { q?: string; tag?: string } = {}) => {
       const qs = new URLSearchParams(
@@ -71,7 +85,7 @@ export const api = {
     },
     get: (id: string) => json<DocumentDetail>(`/documents/${id}`),
     create: (body: CreateDocumentInput) =>
-      json<DocumentDetail>('/documents', { method: 'POST', body: JSON.stringify(body) }),
+      json<DocumentDetail>('/documents', { method: 'POST', body: JSON.stringify(body) }, 'ensure'),
     update: (id: string, body: UpdateDocumentInput) =>
       json<DocumentDetail>(`/documents/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
     remove: (id: string) => json<void>(`/documents/${id}`, { method: 'DELETE' }),
@@ -92,7 +106,11 @@ export const api = {
 
   /** POSTs a chat turn and yields Server-Sent Events as they arrive. */
   async *chat(body: ChatRequest, signal?: AbortSignal): AsyncGenerator<ChatStreamEvent> {
-    const res = await request('/chat', { method: 'POST', body: JSON.stringify(body), signal });
+    const res = await request(
+      '/chat',
+      { method: 'POST', body: JSON.stringify(body), signal },
+      'ensure',
+    );
     if (!res.body) throw new ApiError(0, 'no_stream', 'Streaming is not supported by this browser');
 
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();

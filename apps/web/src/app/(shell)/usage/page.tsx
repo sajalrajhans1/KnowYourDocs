@@ -26,10 +26,10 @@ export default function UsagePage() {
   const max = Math.max(1, ...perDay.map(([, d]) => d.prompt + d.completion));
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-8">
+    <div className="mx-auto max-w-4xl px-4 pt-16 pb-12 sm:px-6">
       <header className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Usage</h1>
+          <h1 className="font-serif text-[30px] leading-tight text-zinc-50">Usage</h1>
           <p className="text-sm text-zinc-500">
             Tokens used by chat answers, as reported by the provider.
           </p>

@@ -1,16 +1,29 @@
-import { Global, Logger, Module } from '@nestjs/common';
+import { Controller, Get, Global, Logger, Module } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { createAiModels, type AiModels, type ChatModel, type EmbeddingModel } from '@kb/ai';
+import { type ModelsResponse } from '@kb/shared';
+import { Public } from '../auth/auth';
+import { AI_MODELS, CHAT_MODEL, EMBEDDING_MODEL } from './ai.tokens';
+import { ChatModelRegistry } from './chat-model-registry';
 
-/**
- * DI tokens. Services inject the *interfaces* (`ChatModel`, `EmbeddingModel`) via
- * these tokens and never learn which provider is behind them.
- */
-export const AI_MODELS = Symbol('AI_MODELS');
-export const CHAT_MODEL = Symbol('CHAT_MODEL');
-export const EMBEDDING_MODEL = Symbol('EMBEDDING_MODEL');
+export { AI_MODELS, CHAT_MODEL, EMBEDDING_MODEL } from './ai.tokens';
+
+/** Public so the model picker can render before anyone signs in. */
+@Controller('models')
+class ModelsController {
+  constructor(private readonly registry: ChatModelRegistry) {}
+
+  @Get()
+  @Public()
+  @SkipThrottle()
+  list(): ModelsResponse {
+    return this.registry.list();
+  }
+}
 
 @Global()
 @Module({
+  controllers: [ModelsController],
   providers: [
     {
       provide: AI_MODELS,
@@ -21,9 +34,10 @@ export const EMBEDDING_MODEL = Symbol('EMBEDDING_MODEL');
           onChatFallback: ({ failed, next, error }) =>
             logger.warn(`${failed.id} unavailable (${error.kind}); falling back to ${next.id}`),
         });
-        const fallbacks = models.config.chat.fallbackModels;
+        const { fallbackModels, selectableModels } = models.config.chat;
         logger.log(
-          `chat=${models.chat.info.id}${fallbacks.length ? ` (fallbacks: ${fallbacks.join(', ')})` : ''} ` +
+          `chat=${models.chat.info.id} selectable=[${selectableModels.map((m) => m.id).join(', ')}]` +
+            `${fallbackModels.length ? ` fallbacks=[${fallbackModels.join(', ')}]` : ''} ` +
             `embedding=${models.embedding.info.id}`,
         );
         return models;
@@ -35,7 +49,8 @@ export const EMBEDDING_MODEL = Symbol('EMBEDDING_MODEL');
       useFactory: (m: AiModels): EmbeddingModel => m.embedding,
       inject: [AI_MODELS],
     },
+    ChatModelRegistry,
   ],
-  exports: [CHAT_MODEL, EMBEDDING_MODEL],
+  exports: [CHAT_MODEL, EMBEDDING_MODEL, ChatModelRegistry],
 })
 export class AiModule {}
