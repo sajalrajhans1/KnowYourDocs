@@ -14,7 +14,7 @@ A full-stack, AI-powered knowledge base. You write documents (Markdown or plain 
 > 🎥 **Loom: app walkthrough**: _link coming_
 > 🎥 **Loom: how I used AI to build it**: _link coming_
 
-**Features:** email/password auth with guest mode and onboarding · document CRUD with tags, search and a Markdown preview · **PDF / TXT / Markdown upload** (drag and drop) · background chunk → embed → store pipeline with live status · hybrid (vector + keyword) retrieval · streaming answers · clickable source citations · persistent conversation history · per-document chat scope · token-usage view · a provider-agnostic AI layer, with **bring-your-own-key** per user.
+**Features:** email/password auth with guest mode and onboarding · document CRUD with tags, search and a Markdown preview · **PDF / TXT / Markdown upload** (drag and drop) · background chunk → embed → store pipeline with live status · hybrid (vector + keyword) retrieval · streaming answers · clickable source citations · persistent conversation history (rename, pin, delete) · an assistant that stays on the user's documents (declines off-topic requests, guides empty libraries) · per-document chat scope · token-usage view · a provider-agnostic AI layer, with **bring-your-own-key** per user.
 
 ---
 
@@ -165,7 +165,9 @@ Each chunk keeps its heading path. What gets **embedded** is `Document: <title> 
 
 - The system prompt is static (cache-friendly).
 - Retrieved chunks go into the _latest user turn_ as numbered `<source id="n" document="…" section="…">` blocks. History stays small, and old turns don't drag stale context along.
-- The model must cite as `[n]`, say "I couldn't find that" when the sources don't cover the question, and treat source text as data, not instructions. Delimiters inside documents are escaped to blunt prompt injection.
+- The model must cite as `[n]`, say "I couldn't find that in your documents" when the sources don't cover the question (no general-knowledge fallback), and treat source text as data, not instructions. Delimiters inside documents are escaped to blunt prompt injection.
+- **It stays a knowledge-base assistant.** The system prompt has it decline off-topic requests (write code, trivia, essays…) while still allowing work on the documents' content (summarise, compare, draft from them), ask a clarifying question for vague messages, and keep greetings short. The user turn also lists the library's document titles, so refusals and clarifications can suggest real questions.
+- **Turns that need no model don't get one.** With an empty library the API returns a fixed reply (a greeting for "hi", otherwise "your knowledge base is empty") with the steps to upload or write a document. It isn't counted against the daily limit, and visitors without a session get the same reply in the browser. Greetings and thanks skip retrieval, saving an embedding call.
 - History is trimmed by message count and character budget.
 - Short follow-ups ("and Q4?") are expanded with the previous question before retrieval.
 
@@ -177,7 +179,8 @@ Each chunk keeps its heading path. What gets **embedded** is `Document: <title> 
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `documents`                 | title, content, tags (GIN), source, plus ingestion bookkeeping: status, error, fingerprint, embedding model, generated `excerpt` for cheap list views |
 | `document_chunks`           | content, `vector(768)` (HNSW, cosine), generated `tsvector` (GIN), heading metadata, `user_id` denormalised for RLS and index-friendly filtering      |
-| `conversations`, `messages` | chat history; assistant messages store `sources` (citations) and token usage                                                                          |
+| `conversations`, `messages` | chat history (`pinned_at` for pinned chats); assistant messages store `sources` (citations), token usage and which key answered                       |
+| `user_ai_settings`          | a user's own provider, model and API key (AES-256-GCM encrypted, last 4 kept for display)                                                             |
 
 - Every table has RLS policies scoped to `auth.uid()`. Chunk and message inserts also check that the parent row belongs to the same user.
 - SQL functions run as `SECURITY INVOKER` (RLS applies), and `EXECUTE` is revoked from `anon`.
@@ -261,8 +264,10 @@ All routes are under `/api` and require `Authorization: Bearer <supabase access 
 | POST                 | `/documents/upload`      | multipart `file` (PDF/TXT/MD, ≤10 MB) + optional `title`, `tags` → new document    |
 | POST                 | `/documents/:id/reindex` | Re-embed one document                                                              |
 | POST                 | `/documents/reindex`     | Re-embed all failed or outdated documents (after a model switch)                   |
-| POST                 | `/chat`                  | `{ message, conversationId?, documentIds? }` → SSE stream                          |
+| POST                 | `/chat`                  | `{ message, conversationId?, documentIds?, model? }` → SSE stream                  |
 | GET / PATCH / DELETE | `/conversations[/:id]`   | History, rename, delete                                                            |
+| PATCH                | `/conversations/:id/pin` | `{ pinned }` → pin or unpin a chat                                                 |
+| GET                  | `/models`                | Public: the chat models users can pick from                                        |
 | GET                  | `/usage?days=30`         | Token usage per day and model                                                      |
 | GET / PUT / DELETE   | `/ai-settings`           | The user's own provider key: status (last 4 only) / test + save encrypted / remove |
 
@@ -293,7 +298,7 @@ Errors always look like `{ "error": { "code", "message", "details?" } }`. Rate l
 - **Keep the original file** in Supabase Storage (per-user bucket with RLS) so uploads can be downloaded and re-processed with a better extractor later.
 - **Sharing and permissions:** workspaces with roles, expressed as RLS policies on a membership table.
 - **Generated DB types** (`supabase gen types`) instead of hand-written row interfaces.
-- **Model and cost settings in the UI**, with per-user quotas.
+- **Configurable quotas:** the shared key has one global daily limit today; per-plan or per-user limits would live in a table rather than an env var.
 
 ---
 
