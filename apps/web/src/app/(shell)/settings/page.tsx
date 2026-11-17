@@ -288,7 +288,7 @@ function KeyForm({ data }: { data: AiSettingsResponse }) {
         rel="noreferrer"
         className="inline-flex items-center gap-1 px-1 text-xs text-accent hover:text-accent-hover"
       >
-        Get a {current.label} key <ExternalLink className="h-3 w-3" />
+        Get your {current.label} key <ExternalLink className="h-3 w-3" />
       </a>
 
       {error && <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p>}
