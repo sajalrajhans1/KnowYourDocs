@@ -13,7 +13,7 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "check": "turbo run lint typecheck test",
+    "check": "turbo run lint typecheck test boot-check",
     "clean": "turbo run clean && node -e \"require('fs').rmSync('node_modules',{recursive:true,force:true})\"",
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,css}\"",
     "db:login": "supabase login",

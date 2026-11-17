@@ -51,6 +51,6 @@ class ModelsController {
     },
     ChatModelRegistry,
   ],
-  exports: [CHAT_MODEL, EMBEDDING_MODEL, ChatModelRegistry],
+  exports: [AI_MODELS, CHAT_MODEL, EMBEDDING_MODEL, ChatModelRegistry],
 })
 export class AiModule {}
