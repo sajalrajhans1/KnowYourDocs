@@ -158,26 +158,21 @@ function Sources({ sources }: { sources: Citation[] }) {
 }
 
 /**
- * "Thinking" state: the KnowYourDocs spark slowly turns and breathes, next to a
- * label with a soft light sweeping across it. CSS only (see globals.css).
+ * "Thinking" state: a 3×3 grid of dots with a soft wave of light sweeping
+ * diagonally across it, like a page being scanned, next to a label with a
+ * gentle shimmer. CSS only (see globals.css); each dot's delay is set by its
+ * diagonal (row + column), which is what makes the wave travel.
  */
 function ThinkingIndicator({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-2.5 py-1" role="status" aria-live="polite">
-      <span className="thinking-spark relative flex h-5 w-5 items-center justify-center">
-        <span className="thinking-glow absolute inset-0 rounded-full" />
-        <svg viewBox="0 0 24 24" className="relative h-[18px] w-[18px]" aria-hidden="true">
-          <path
-            d="M12 1.5C12.7 7.4 16.6 11.3 22.5 12C16.6 12.7 12.7 16.6 12 22.5C11.3 16.6 7.4 12.7 1.5 12C7.4 11.3 11.3 7.4 12 1.5Z"
-            fill="url(#thinking-spark-fill)"
+      <span className="thinking-dots" aria-hidden="true">
+        {Array.from({ length: 9 }, (_, i) => (
+          <span
+            key={i}
+            style={{ '--dot-delay': `${(Math.floor(i / 3) + (i % 3)) * 110}ms` } as React.CSSProperties}
           />
-          <defs>
-            <linearGradient id="thinking-spark-fill" x1="4" y1="4" x2="20" y2="20">
-              <stop offset="0" stopColor="#b3d8fe" />
-              <stop offset="1" stopColor="#3b7cf1" />
-            </linearGradient>
-          </defs>
-        </svg>
+        ))}
       </span>
       <span className="thinking-shimmer text-sm">{label}</span>
     </div>

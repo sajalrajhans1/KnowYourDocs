@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import {
   type ChatMessageDto,
   type Citation,
@@ -14,6 +14,7 @@ interface ConversationRow {
   title: string;
   created_at: string;
   updated_at: string;
+  pinned_at?: string | null;
 }
 
 interface MessageRow {
@@ -30,12 +31,19 @@ interface MessageRow {
 const MESSAGE_COLUMNS =
   'id, role, content, sources, model, prompt_tokens, completion_tokens, created_at';
 const NOT_FOUND = 'Conversation not found';
+const COLUMNS = 'id, title, created_at, updated_at, pinned_at';
+/** Columns before the pins migration; used so the app keeps working until it's applied. */
+const LEGACY_COLUMNS = 'id, title, created_at, updated_at';
+/** Postgres "undefined column" / PostgREST "column not in schema cache". */
+const isMissingColumn = (error: { code?: string } | null) =>
+  error?.code === '42703' || error?.code === 'PGRST204';
 
 const toConversation = (r: ConversationRow): ConversationSummary => ({
   id: r.id,
   title: r.title,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
+  pinnedAt: r.pinned_at ?? null,
 });
 
 const toMessage = (r: MessageRow): ChatMessageDto => ({
@@ -64,14 +72,24 @@ export interface NewMessage {
 @Injectable()
 export class ConversationsService {
   async list({ db }: AuthContext): Promise<ConversationSummary[]> {
-    const rows = unwrap(
-      await db
-        .from('conversations')
-        .select('id, title, created_at, updated_at')
-        .order('updated_at', { ascending: false })
-        .limit(100),
-    );
-    return (rows as ConversationRow[]).map(toConversation);
+    const query = (columns: string) =>
+      db.from('conversations').select(columns).order('updated_at', { ascending: false }).limit(100);
+    let result = await query(COLUMNS);
+    if (isMissingColumn(result.error)) result = await query(LEGACY_COLUMNS);
+    return (unwrap(result) as unknown as ConversationRow[]).map(toConversation);
+  }
+
+  async setPinned({ db }: AuthContext, id: string, pinned: boolean): Promise<ConversationSummary> {
+    const result = await db
+      .from('conversations')
+      .update({ pinned_at: pinned ? new Date().toISOString() : null })
+      .eq('id', id)
+      .select(COLUMNS)
+      .single();
+    if (isMissingColumn(result.error)) {
+      throw new ServiceUnavailableException('Pinning needs the latest database migration.');
+    }
+    return toConversation(unwrap(result, NOT_FOUND) as unknown as ConversationRow);
   }
 
   async get(auth: AuthContext, id: string): Promise<ConversationDetail> {
@@ -90,7 +108,7 @@ export class ConversationsService {
     const row = unwrap(
       await db
         .from('conversations')
-        .select('id, title, created_at, updated_at')
+        .select(LEGACY_COLUMNS)
         .eq('id', id)
         .single(),
       NOT_FOUND,
@@ -103,7 +121,7 @@ export class ConversationsService {
       await db
         .from('conversations')
         .insert({ user_id: userId, title })
-        .select('id, title, created_at, updated_at')
+        .select(LEGACY_COLUMNS)
         .single(),
     );
     return toConversation(row as ConversationRow);
@@ -115,7 +133,7 @@ export class ConversationsService {
         .from('conversations')
         .update({ title })
         .eq('id', id)
-        .select('id, title, created_at, updated_at')
+        .select(LEGACY_COLUMNS)
         .single(),
       NOT_FOUND,
     );

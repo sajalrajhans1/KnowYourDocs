@@ -2,6 +2,7 @@
 
 import {
   type AiSettingsResponse,
+  type ConversationSummary,
   type SaveAiSettingsInput,
   type DocumentDetail,
   type CreateDocumentInput,
@@ -120,13 +121,50 @@ export function useConversation(id: string | undefined) {
   });
 }
 
+/** Optimistically patch the cached chat list; returns a function that undoes the patch. */
+function patchConversations(
+  qc: ReturnType<typeof useQueryClient>,
+  update: (list: ConversationSummary[]) => ConversationSummary[],
+) {
+  const previous = qc.getQueryData<ConversationSummary[]>(keys.conversations);
+  if (previous) qc.setQueryData(keys.conversations, update(previous));
+  return () => previous && qc.setQueryData(keys.conversations, previous);
+}
+
+export function useRenameConversation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, title }: { id: string; title: string }) =>
+      api.conversations.rename(id, title),
+    onMutate: ({ id, title }) =>
+      patchConversations(qc, (list) => list.map((c) => (c.id === id ? { ...c, title } : c))),
+    onError: (_e, _v, undo) => undo?.(),
+  });
+}
+
+export function usePinConversation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, pinned }: { id: string; pinned: boolean }) =>
+      api.conversations.pin(id, pinned),
+    onMutate: ({ id, pinned }) =>
+      patchConversations(qc, (list) =>
+        list.map((c) =>
+          c.id === id ? { ...c, pinnedAt: pinned ? new Date().toISOString() : null } : c,
+        ),
+      ),
+    onError: (_e, _v, undo) => undo?.(),
+  });
+}
+
 export function useDeleteConversation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.conversations.remove(id),
+    onMutate: (id) => patchConversations(qc, (list) => list.filter((c) => c.id !== id)),
+    onError: (_e, _id, undo) => undo?.(),
     onSuccess: (_, id) => {
-      qc.removeQueries({ queryKey: keys.conversation(id) });
-      void qc.invalidateQueries({ queryKey: keys.conversations });
+      qc.removeQueries({ queryKey: keys.conversation(id), exact: true });
     },
   });
 }

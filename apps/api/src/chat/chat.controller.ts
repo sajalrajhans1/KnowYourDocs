@@ -16,6 +16,8 @@ import {
   chatRequestSchema,
   type ChatRequest,
   type ChatStreamEvent,
+  pinConversationSchema,
+  type PinConversationBody,
   renameConversationSchema,
   type RenameConversationBody,
 } from '@kb/shared';
@@ -94,6 +96,15 @@ export class ChatController {
     @Body(new ZodValidationPipe(renameConversationSchema)) body: RenameConversationBody,
   ) {
     return this.conversations.rename(auth, id, body.title);
+  }
+
+  @Patch('conversations/:id/pin')
+  pin(
+    @Auth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(pinConversationSchema)) body: PinConversationBody,
+  ) {
+    return this.conversations.setPinned(auth, id, body.pinned);
   }
 
   @Delete('conversations/:id')

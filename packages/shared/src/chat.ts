@@ -20,6 +20,9 @@ export const renameConversationSchema = z.object({
 });
 export type RenameConversationBody = z.output<typeof renameConversationSchema>;
 
+export const pinConversationSchema = z.object({ pinned: z.boolean() });
+export type PinConversationBody = z.output<typeof pinConversationSchema>;
+
 /** A retrieved chunk that was placed in the prompt; `index` matches the [n] marker. */
 export interface Citation {
   index: number;
@@ -49,6 +52,8 @@ export interface ConversationSummary {
   title: string;
   createdAt: string;
   updatedAt: string;
+  /** When the user pinned it; null when not pinned. */
+  pinnedAt: string | null;
 }
 
 export interface ConversationDetail extends ConversationSummary {

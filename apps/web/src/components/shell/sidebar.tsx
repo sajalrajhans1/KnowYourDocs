@@ -8,16 +8,14 @@ import {
   PanelLeftOpen,
   Settings,
   SquarePen,
-  Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
 import { LogoMark, Wordmark } from '@/components/logo';
+import { ChatHistory } from './chat-history';
 import { initialsFor, useAuth } from '@/lib/auth';
 import { displayName } from '@/lib/profile';
-import { useConversations, useDeleteConversation } from '@/lib/queries';
 import { getSupabase } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 
@@ -116,56 +114,6 @@ export function Sidebar({
         <SidebarFooter open={open} />
       </div>
     </aside>
-  );
-}
-
-function ChatHistory() {
-  const pathname = usePathname();
-  const router = useRouter();
-  const { hasSession } = useAuth();
-  const { data: conversations } = useConversations();
-  const remove = useDeleteConversation();
-
-  if (!hasSession || !conversations?.length) return null;
-
-  return (
-    <div className="mt-5 px-2 pb-3">
-      <p className="px-2.5 pb-1.5 text-xs font-medium text-zinc-400">Chats</p>
-      <ul className="space-y-px">
-        {conversations.map((c) => {
-          const href = `/chat/${c.id}`;
-          const active = pathname === href;
-          return (
-            <li key={c.id} className="group relative">
-              <Link
-                href={href}
-                title={c.title}
-                className={cn(
-                  'block truncate rounded-lg py-2 pr-8 pl-2.5 text-sm transition-colors',
-                  active
-                    ? 'bg-hover text-zinc-50'
-                    : 'text-zinc-300 hover:bg-hover hover:text-zinc-100',
-                )}
-              >
-                {c.title}
-              </Link>
-              <button
-                aria-label={`Delete "${c.title}"`}
-                onClick={() =>
-                  remove.mutate(c.id, {
-                    onSuccess: () => active && router.replace('/'),
-                    onError: (e) => toast.error(e.message),
-                  })
-                }
-                className="absolute top-1/2 right-1.5 hidden -translate-y-1/2 rounded-md p-1 text-zinc-400 group-hover:block hover:text-red-400"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
   );
 }
 

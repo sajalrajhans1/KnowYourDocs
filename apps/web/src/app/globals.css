@@ -243,34 +243,30 @@ html[data-sidebar-ready] .kyd-sidebar {
   }
 }
 
-/* The spark turns a quarter and breathes; the halo pulses with it. */
-.thinking-spark > svg {
-  animation: spark-turn 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+/* A 3x3 dot grid; a wave of light travels diagonally across it (see ThinkingIndicator). */
+.thinking-dots {
+  display: grid;
+  grid-template-columns: repeat(3, 4px);
+  gap: 3px;
+  padding: 2px;
 }
-.thinking-glow {
-  background: radial-gradient(closest-side, rgb(75 139 245 / 0.45), transparent);
-  animation: spark-glow 1.8s ease-in-out infinite;
+.thinking-dots > span {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: #4b8bf5;
+  animation: dot-wave 1.4s cubic-bezier(0.45, 0, 0.55, 1) var(--dot-delay, 0ms) infinite;
 }
-@keyframes spark-turn {
-  0% {
-    transform: rotate(0deg) scale(0.82);
-  }
-  50% {
-    transform: rotate(45deg) scale(1.08);
-  }
-  100% {
-    transform: rotate(90deg) scale(0.82);
-  }
-}
-@keyframes spark-glow {
+@keyframes dot-wave {
   0%,
+  60%,
   100% {
-    opacity: 0.2;
-    transform: scale(0.8);
+    opacity: 0.18;
+    transform: scale(0.75);
   }
-  50% {
-    opacity: 0.8;
-    transform: scale(1.35);
+  25% {
+    opacity: 1;
+    transform: scale(1.15);
   }
 }
 
@@ -301,13 +297,96 @@ html[data-sidebar-ready] .kyd-sidebar {
 
 @media (prefers-reduced-motion: reduce) {
   .fade-word,
-  .thinking-spark > svg,
-  .thinking-glow,
+  .thinking-dots > span,
   .thinking-shimmer {
     animation: none;
+  }
+  .thinking-dots > span {
+    opacity: 0.6;
   }
   .thinking-shimmer {
     color: #9c9a92;
     background: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Sidebar chat rows: options menu, delete dialog, and the delete collapse.
+   --------------------------------------------------------------------------- */
+.menu-pop {
+  transform-origin: top left;
+  animation: menu-pop 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes menu-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+
+.dialog-backdrop {
+  animation: dialog-fade 180ms ease-out;
+}
+.dialog-panel {
+  animation: dialog-pop 220ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+[data-closing] > .dialog-backdrop {
+  opacity: 0;
+  transition: opacity 150ms ease-in;
+}
+[data-closing] > .dialog-panel {
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity 150ms ease-in,
+    transform 150ms ease-in;
+}
+@keyframes dialog-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dialog-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(6px);
+  }
+}
+
+/* Deleting: the row tints red and slides out, then the gap closes. */
+.chat-row {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.4, 0, 0.2, 1) 160ms,
+    opacity 200ms ease 60ms,
+    translate 240ms cubic-bezier(0.4, 0, 1, 1) 60ms;
+}
+.chat-row > * {
+  min-height: 0;
+  overflow: hidden;
+}
+.chat-row[data-removing] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  translate: -24px 0;
+  pointer-events: none;
+}
+.chat-row[data-removing] .chat-row-link {
+  background: rgb(239 68 68 / 0.14);
+  color: #fca5a5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-pop,
+  .dialog-backdrop,
+  .dialog-panel {
+    animation: none;
+  }
+  .chat-row {
+    transition: opacity 150ms ease;
+  }
+  .chat-row[data-removing] {
+    translate: none;
   }
 }

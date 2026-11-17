@@ -111,6 +111,11 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify({ title }),
       }),
+    pin: (id: string, pinned: boolean) =>
+      json<ConversationSummary>(`/conversations/${id}/pin`, {
+        method: 'PATCH',
+        body: JSON.stringify({ pinned }),
+      }),
     remove: (id: string) => json<void>(`/conversations/${id}`, { method: 'DELETE' }),
   },
   usage: (days = 30) => json<UsageSummary>(`/usage?days=${days}`),
