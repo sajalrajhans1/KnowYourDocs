@@ -1,15 +1,21 @@
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { rehypeFadeWords } from '@/lib/rehype-fade-words';
 import { cn } from '@/lib/utils';
+
+const STREAMING_PLUGINS = [rehypeFadeWords];
 
 export function Markdown({
   children,
   className,
   components,
+  streaming = false,
 }: {
   children: string;
   className?: string;
   components?: Components;
+  /** Fade each new word in (only while an answer is arriving). */
+  streaming?: boolean;
 }) {
   return (
     <div
@@ -18,7 +24,11 @@ export function Markdown({
         className,
       )}
     >
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        rehypePlugins={streaming ? STREAMING_PLUGINS : undefined}
+        components={components}
+      >
         {children}
       </ReactMarkdown>
     </div>

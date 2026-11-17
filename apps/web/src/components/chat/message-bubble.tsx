@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { LazyMarkdown as Markdown } from '@/components/markdown-lazy';
 import { type UiMessage } from '@/hooks/use-chat';
+import { useSmoothText } from '@/hooks/use-smooth-text';
 import { cn } from '@/lib/utils';
 
 const CITE_RE = /\[(\d{1,2})\](?!\()/g;
@@ -54,29 +55,26 @@ function AssistantMessage({ message }: { message: UiMessage }) {
     () => new Map(message.sources.map((s) => [s.index, s])),
     [message.sources],
   );
-  const thinking = message.pending && !message.content;
+  // Smooth, word-by-word reveal while the answer streams in.
+  const shown = useSmoothText(message.content, Boolean(message.pending));
+  const revealing = Boolean(message.pending) || shown.length < message.content.length;
+  const thinking = message.pending && !shown;
 
   return (
     <div className="flex flex-col gap-3">
       {thinking ? (
-        <div className="flex items-center gap-2 py-1 text-sm text-zinc-400">
-          <span className="flex gap-1">
-            {[0, 150, 300].map((delay) => (
-              <span
-                key={delay}
-                className="h-1.5 w-1.5 animate-bounce rounded-full bg-accent"
-                style={{ animationDelay: `${delay}ms` }}
-              />
-            ))}
-          </span>
-          {message.sources.length > 0
-            ? `Reading ${message.sources.length} passages from your documents…`
-            : 'Searching your documents…'}
-        </div>
+        <ThinkingIndicator
+          label={
+            message.sources.length > 0
+              ? `Reading ${message.sources.length} ${message.sources.length === 1 ? 'passage' : 'passages'} from your documents`
+              : 'Searching your documents'
+          }
+        />
       ) : (
-        message.content && (
+        shown && (
           <Markdown
             className="prose-answer"
+            streaming={revealing}
             components={{
               a: ({ href, children }) => {
                 const n = href?.startsWith('#cite-') ? Number(href.slice(6)) : null;
@@ -100,7 +98,7 @@ function AssistantMessage({ message }: { message: UiMessage }) {
               },
             }}
           >
-            {linkCitations(message.content, message.sources) + (message.pending ? ' ▍' : '')}
+            {linkCitations(shown, message.sources)}
           </Markdown>
         )
       )}
@@ -111,7 +109,7 @@ function AssistantMessage({ message }: { message: UiMessage }) {
         </div>
       )}
 
-      {!message.pending && cited.length > 0 && <Sources sources={cited} />}
+      {!revealing && cited.length > 0 && <Sources sources={cited} />}
     </div>
   );
 }
@@ -155,6 +153,33 @@ function Sources({ sources }: { sources: Citation[] }) {
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+/**
+ * "Thinking" state: the KnowYourDocs spark slowly turns and breathes, next to a
+ * label with a soft light sweeping across it. CSS only (see globals.css).
+ */
+function ThinkingIndicator({ label }: { label: string }) {
+  return (
+    <div className="flex items-center gap-2.5 py-1" role="status" aria-live="polite">
+      <span className="thinking-spark relative flex h-5 w-5 items-center justify-center">
+        <span className="thinking-glow absolute inset-0 rounded-full" />
+        <svg viewBox="0 0 24 24" className="relative h-[18px] w-[18px]" aria-hidden="true">
+          <path
+            d="M12 1.5C12.7 7.4 16.6 11.3 22.5 12C16.6 12.7 12.7 16.6 12 22.5C11.3 16.6 7.4 12.7 1.5 12C7.4 11.3 11.3 7.4 12 1.5Z"
+            fill="url(#thinking-spark-fill)"
+          />
+          <defs>
+            <linearGradient id="thinking-spark-fill" x1="4" y1="4" x2="20" y2="20">
+              <stop offset="0" stopColor="#b3d8fe" />
+              <stop offset="1" stopColor="#3b7cf1" />
+            </linearGradient>
+          </defs>
+        </svg>
+      </span>
+      <span className="thinking-shimmer text-sm">{label}</span>
     </div>
   );
 }
