@@ -49,18 +49,33 @@ async function request(
   init: RequestInit = {},
   mode: AuthMode = 'session',
 ): Promise<Response> {
-  const headers = {
-    // JSON bodies only; FormData sets its own multipart boundary header.
-    ...(typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}),
-    ...(await authHeaders(mode)),
-    ...init.headers,
+  const send = async (auth: Record<string, string>) => {
+    const headers = {
+      // JSON bodies only; FormData sets its own multipart boundary header.
+      ...(typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}),
+      ...auth,
+      ...init.headers,
+    };
+    try {
+      return await fetch(`${env.apiUrl}${path}`, { ...init, headers });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') throw error;
+      throw new ApiError(0, 'network_error', 'Cannot reach the server. Please try again.');
+    }
   };
-  let res: Response;
-  try {
-    res = await fetch(`${env.apiUrl}${path}`, { ...init, headers });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new ApiError(0, 'network_error', 'Cannot reach the server. Please try again.');
+
+  let res = await send(await authHeaders(mode));
+  if (res.status === 401 && mode !== 'public') {
+    // The stored access token was rejected (e.g. it expired while the tab slept).
+    // Renew it once and retry; if the session can't be renewed, sign out so the
+    // app shows the signed-out state instead of empty lists.
+    const auth = getSupabase().auth;
+    const { data, error } = await auth.refreshSession();
+    if (data.session && !error) {
+      res = await send({ Authorization: `Bearer ${data.session.access_token}` });
+    } else {
+      await auth.signOut({ scope: 'local' }).catch(() => undefined);
+    }
   }
   if (!res.ok) {
     const body: unknown = await res.json().catch(() => null);

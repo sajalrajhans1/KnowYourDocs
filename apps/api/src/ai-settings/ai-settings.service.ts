@@ -210,14 +210,24 @@ export class AiSettingsService {
   private async sharedAnswersToday(auth: AuthContext): Promise<number> {
     const startOfDay = new Date();
     startOfDay.setUTCHours(0, 0, 0, 0);
-    const { count, error } = await auth.db
-      .from('messages')
+    const since = startOfDay.toISOString();
+    // The usage ledger survives deleted chats, so deleting chats can't reset the limit.
+    let { count, error } = await auth.db
+      .from('ai_usage')
       .select('id', { count: 'exact', head: true })
-      .eq('role', 'assistant')
       .eq('key_source', 'shared')
-      // Fixed replies (e.g. "add a document first") have no model and aren't AI answers.
-      .not('model', 'is', null)
-      .gte('created_at', startOfDay.toISOString());
+      .gte('created_at', since);
+    if (error && (error.code === '42P01' || error.code === 'PGRST205')) {
+      // Ledger migration not applied yet: count the stored answers instead.
+      ({ count, error } = await auth.db
+        .from('messages')
+        .select('id', { count: 'exact', head: true })
+        .eq('role', 'assistant')
+        .eq('key_source', 'shared')
+        // Fixed replies (e.g. "add a document first") have no model and aren't AI answers.
+        .not('model', 'is', null)
+        .gte('created_at', since));
+    }
     if (error) {
       this.logger.warn(`Couldn't count today's answers: ${error.message}`);
       return 0;
