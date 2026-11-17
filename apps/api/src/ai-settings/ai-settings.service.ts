@@ -215,6 +215,8 @@ export class AiSettingsService {
       .select('id', { count: 'exact', head: true })
       .eq('role', 'assistant')
       .eq('key_source', 'shared')
+      // Fixed replies (e.g. "add a document first") have no model and aren't AI answers.
+      .not('model', 'is', null)
       .gte('created_at', startOfDay.toISOString());
     if (error) {
       this.logger.warn(`Couldn't count today's answers: ${error.message}`);

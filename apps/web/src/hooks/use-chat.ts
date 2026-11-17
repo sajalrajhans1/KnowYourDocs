@@ -1,12 +1,11 @@
 'use client';
 
-import { type ChatMessageDto } from '@kb/shared';
+import { type ChatMessageDto, noDocumentsReply } from '@kb/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
 import { ApiError, api } from '@/lib/api';
 import { AccountRequiredError } from '@/lib/auth';
+import { getSupabase } from '@/lib/supabase/client';
 import { keys } from '@/lib/queries';
 
 export interface UiMessage extends ChatMessageDto {
@@ -36,7 +35,6 @@ export function useChat(
   initialMessages: ChatMessageDto[] | undefined,
 ) {
   const qc = useQueryClient();
-  const router = useRouter();
   const [messages, setMessages] = useState<UiMessage[]>(initialMessages ?? []);
   const [activeId, setActiveId] = useState(conversationId);
   const [isStreaming, setStreaming] = useState(false);
@@ -68,7 +66,17 @@ export function useChat(
       abortRef.current = controller;
       let assistantId = assistant.id;
 
+      // Visitors without a session have no documents, so there is nothing to
+      // search: answer locally instead of creating an account or asking them to.
+      const answerWithoutDocuments = async () => {
+        await new Promise((r) => setTimeout(r, 600));
+        patch(assistantId, (m) => ({ ...m, content: noDocumentsReply(content) }));
+      };
+
       try {
+        const { data } = await getSupabase().auth.getSession();
+        if (!data.session) return await answerWithoutDocuments();
+
         for await (const event of api.chat(
           {
             conversationId: activeId,
@@ -107,13 +115,7 @@ export function useChat(
           }
         }
       } catch (error) {
-        if (error instanceof AccountRequiredError) {
-          // Guest sessions are switched off on this deployment: ask for an account.
-          setMessages((list) => list.filter((m) => m.id !== user.id && m.id !== assistantId));
-          toast.message('Create a free account to start chatting with your documents.');
-          router.push('/login?mode=signup');
-          return;
-        }
+        if (error instanceof AccountRequiredError) return await answerWithoutDocuments();
         const aborted = error instanceof DOMException && error.name === 'AbortError';
         patch(assistantId, (m) => ({
           ...m,
@@ -135,7 +137,7 @@ export function useChat(
         abortRef.current = null;
       }
     },
-    [activeId, isStreaming, qc, router],
+    [activeId, isStreaming, qc],
   );
 
   const stop = useCallback(() => abortRef.current?.abort(), []);

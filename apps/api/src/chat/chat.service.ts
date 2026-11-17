@@ -2,6 +2,9 @@ import { Injectable, Logger } from '@nestjs/common';
 import { type ChatMessage, type ChatModel, isAiError } from '@kb/ai';
 import { buildRagMessages, buildRetrievalQuery } from '@kb/rag';
 import {
+  classifySmallTalk,
+  noDocumentsReply,
+  stillIndexingReply,
   type ChatMessageDto,
   type ChatRequest,
   type ChatStreamEvent,
@@ -15,6 +18,8 @@ import { RetrievalService, toCitations } from './retrieval.service';
 
 const HISTORY_MESSAGES = 12;
 const ANSWER_TEMPERATURE = 0.2;
+/** Document titles listed in the prompt so the model can suggest questions. */
+const LIBRARY_TITLES = 20;
 
 /** Everything needed to stream an answer, resolved before any bytes are sent. */
 export interface PreparedTurn {
@@ -22,8 +27,13 @@ export interface PreparedTurn {
   userMessage: ChatMessageDto;
   citations: Citation[];
   prompt: ChatMessage[];
+  /**
+   * A fixed reply that needs no model (e.g. the knowledge base is empty). It
+   * isn't an AI answer, so it doesn't count toward the daily limit.
+   */
+  fixedReply: string | null;
   /** The model the user picked (or the default), resolved against the allow-list. */
-  model: ChatModel;
+  model: ChatModel | null;
   /** Whose key answers this turn: the shared one (daily-limited) or the user's own. */
   keySource: KeySource;
 }
@@ -48,8 +58,18 @@ export class ChatService {
     request: ChatRequest,
     signal: AbortSignal,
   ): Promise<PreparedTurn> {
-    // Reject an unknown model before doing any work.
-    const { model, keySource } = await this.aiSettings.resolveChatModel(auth, request.model);
+    const library = await this.library(auth);
+    const fixedReply =
+      library.total === 0
+        ? noDocumentsReply(request.message)
+        : library.total > 0 && library.ready.length === 0 && !request.documentIds?.length
+          ? stillIndexingReply(request.message)
+          : null;
+
+    // Reject an unknown model (or a spent daily limit) before doing any work.
+    const { model, keySource } = fixedReply
+      ? { model: null, keySource: 'shared' as const }
+      : await this.aiSettings.resolveChatModel(auth, request.model);
     const existing = request.conversationId
       ? await this.conversations.getSummary(auth, request.conversationId)
       : null;
@@ -57,14 +77,14 @@ export class ChatService {
       ? await this.conversations.recentMessages(auth, existing.id, HISTORY_MESSAGES)
       : [];
 
-    const chunks = await this.retrieval.retrieve(
-      auth,
-      buildRetrievalQuery(request.message, history),
-      {
-        documentIds: request.documentIds,
-        signal,
-      },
-    );
+    // Greetings and thanks have nothing to look up; skip the embedding call.
+    const needsSearch = !fixedReply && !classifySmallTalk(request.message);
+    const chunks = needsSearch
+      ? await this.retrieval.retrieve(auth, buildRetrievalQuery(request.message, history), {
+          documentIds: request.documentIds,
+          signal,
+        })
+      : [];
     const citations = toCitations(chunks);
 
     const conversation =
@@ -82,9 +102,35 @@ export class ChatService {
         content: c.content,
       })),
       history,
+      library: library.ready,
     });
 
-    return { conversation, userMessage, citations, prompt, model, keySource };
+    return { conversation, userMessage, citations, prompt, fixedReply, model, keySource };
+  }
+
+  /**
+   * How many documents the user has, and the titles of those ready to search.
+   * `total` is -1 when unknown.
+   */
+  private async library({ db }: AuthContext): Promise<{ total: number; ready: string[] }> {
+    const [all, ready] = await Promise.all([
+      db.from('documents').select('id', { count: 'exact', head: true }),
+      db
+        .from('documents')
+        .select('title')
+        .eq('ingestion_status', 'ready')
+        .order('updated_at', { ascending: false })
+        .limit(LIBRARY_TITLES),
+    ]);
+    if (all.error || ready.error) {
+      // Don't block chatting on a stats query; fall back to the normal RAG path.
+      this.logger.warn(`Couldn't load the library: ${(all.error ?? ready.error)!.message}`);
+      return { total: -1, ready: [] };
+    }
+    return {
+      total: all.count ?? 0,
+      ready: (ready.data as { title: string }[]).map((d) => d.title),
+    };
   }
 
   /** Phase 2 — streams the answer, then persists it with citations and token usage. */
@@ -101,9 +147,22 @@ export class ChatService {
       sources: turn.citations,
     };
 
+    if (turn.fixedReply || !turn.model) {
+      const content = turn.fixedReply ?? '';
+      yield { type: 'delta', text: content };
+      const message = await this.conversations.addMessage(auth, turn.conversation.id, {
+        role: 'assistant',
+        content,
+        model: null,
+      });
+      yield { type: 'done', message };
+      return;
+    }
+    const model = turn.model;
+
     let answer = '';
     try {
-      for await (const chunk of turn.model.stream({
+      for await (const chunk of model.stream({
         messages: turn.prompt,
         temperature: ANSWER_TEMPERATURE,
         signal,
@@ -133,7 +192,7 @@ export class ChatService {
             role: 'assistant',
             content: `${answer}\n\n_(response interrupted)_`,
             sources: turn.citations,
-            model: turn.model.info.id,
+            model: model.info.id,
             keySource: turn.keySource,
           })
           .catch((e: unknown) => this.logger.error('Failed to save partial answer', e));

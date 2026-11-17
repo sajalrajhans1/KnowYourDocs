@@ -1,6 +1,6 @@
 'use client';
 
-import { FileText, KeyRound, Loader2, Plus, X } from 'lucide-react';
+import { FileText, KeyRound, Loader2, PenLine, Plus, Upload, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -175,7 +175,7 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
               maxLength={CHAT_LIMITS.messageMax}
             />
           </div>
-          <DocumentsHint />
+          <DocumentsHint onUpload={fileUpload.openPicker} isUploading={fileUpload.isUploading} />
         </div>
       </div>
     );
@@ -221,27 +221,101 @@ function HeroGlow() {
   );
 }
 
-/** Nudges new visitors to add something to ask about. */
-function DocumentsHint() {
+/** Nudges new visitors to add something to ask about: write a document or upload one. */
+function DocumentsHint({ onUpload, isUploading }: { onUpload: () => void; isUploading: boolean }) {
   const { hasSession, viewer } = useAuth();
   const { data: documents, isLoading } = useDocuments({});
   const hasDocuments = Boolean(documents?.length);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
 
   if (viewer === 'loading' || (hasSession && (isLoading || hasDocuments))) {
     return <div className="h-10" />;
   }
+
+  const option =
+    'flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-hover focus-visible:bg-hover outline-none';
+
   return (
     <div
       className="enter-up mt-6 flex justify-center"
       style={{ '--enter-delay': '280ms' } as React.CSSProperties}
     >
-      <Link
-        href="/documents/new"
-        className="group flex items-center gap-2 rounded-full border border-line px-4 py-2 text-sm text-zinc-300 transition-colors hover:border-zinc-600 hover:text-zinc-50"
-      >
-        <Plus className="h-4 w-4 text-accent" />
-        Add your first document. Answers come from what you add.
-      </Link>
+      <div ref={ref} className="relative">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          className={cn(
+            'flex items-center gap-2 rounded-full border px-4 py-2 text-sm transition-colors',
+            open
+              ? 'border-zinc-600 text-zinc-50'
+              : 'border-line text-zinc-300 hover:border-zinc-600 hover:text-zinc-50',
+          )}
+        >
+          {isUploading ? (
+            <Loader2 className="h-4 w-4 animate-spin text-accent" />
+          ) : (
+            <Plus className={cn('h-4 w-4 text-accent transition-transform', open && 'rotate-45')} />
+          )}
+          Add your first document. Answers come from what you add.
+        </button>
+
+        {open && (
+          <div
+            role="menu"
+            className="menu-pop absolute top-full left-1/2 z-20 mt-2 w-72 -translate-x-1/2 rounded-2xl border border-line bg-raised p-1.5 shadow-2xl shadow-black/40"
+            style={{ transformOrigin: 'top center' }}
+          >
+            <Link
+              href="/documents/new"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className={option}
+            >
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                <PenLine className="h-4 w-4" />
+              </span>
+              <span>
+                <span className="block text-sm font-medium text-zinc-50">Make a document</span>
+                <span className="block text-xs text-zinc-400">Type or paste your own text</span>
+              </span>
+            </Link>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onUpload();
+              }}
+              className={option}
+            >
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                <Upload className="h-4 w-4" />
+              </span>
+              <span>
+                <span className="block text-sm font-medium text-zinc-50">Upload a document</span>
+                <span className="block text-xs text-zinc-400">
+                  PDF, TXT or Markdown, up to 10 MB
+                </span>
+              </span>
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
