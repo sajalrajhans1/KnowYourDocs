@@ -1,7 +1,9 @@
+'use client';
+
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { LogoMark } from '@/components/logo';
-import { cn } from '@/lib/utils';
 
 /**
  * 50/50 layout for login, sign-up and onboarding: a calm image on the left
@@ -29,11 +31,11 @@ export function AuthLayout({
         <div
           className="enter-fade relative h-full overflow-hidden rounded-[28px]"
           style={{
-            backgroundImage: `url(${image}), radial-gradient(120% 90% at 20% 15%, #3b4a63 0%, transparent 60%), radial-gradient(90% 80% at 85% 90%, #2f3d55 0%, transparent 55%), linear-gradient(160deg, #2d3240 0%, #23262d 100%)`,
-            backgroundSize: 'cover, auto, auto, auto',
-            backgroundPosition: 'center 30%',
+            backgroundImage:
+              'radial-gradient(120% 90% at 20% 15%, #3b4a63 0%, transparent 60%), radial-gradient(90% 80% at 85% 90%, #2f3d55 0%, transparent 55%), linear-gradient(160deg, #2d3240 0%, #23262d 100%)',
           }}
         >
+          <CrossFadeImage src={image} />
           {/* Soft fades top and bottom so the logo and caption read on any image. */}
           <div className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-black/45 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black/45 to-transparent" />
@@ -41,7 +43,10 @@ export function AuthLayout({
             <LogoMark className="h-8 w-8" />
             <span className="text-[15px] font-semibold tracking-tight">KnowYourDocs</span>
           </div>
-          <p className="absolute right-8 bottom-7 left-6 max-w-sm text-[15px] leading-relaxed text-zinc-100/90">
+          <p
+            key={caption}
+            className="auth-caption absolute right-8 bottom-7 left-6 max-w-sm text-[15px] leading-relaxed text-zinc-100/90"
+          >
             {caption}
           </p>
         </div>
@@ -63,11 +68,34 @@ export function AuthLayout({
           <LogoMark className="h-8 w-8 md:hidden" />
         </div>
         <div className="flex flex-1 items-center justify-center py-10">
-          <div className={cn('enter-up w-full max-w-[380px]')}>{children}</div>
+          <div className="auth-form-in w-full max-w-[380px]">{children}</div>
         </div>
       </section>
     </main>
   );
+}
+
+/**
+ * The side image. A new `src` fades in over the previous one, which is
+ * dropped once covered, so switching sign-in / sign-up never flashes.
+ */
+function CrossFadeImage({ src }: { src: string }) {
+  const [layers, setLayers] = useState([src]);
+
+  useEffect(() => {
+    setLayers((current) => (current.at(-1) === src ? current : [...current, src]));
+    const timer = window.setTimeout(() => setLayers((current) => current.slice(-1)), 800);
+    return () => window.clearTimeout(timer);
+  }, [src]);
+
+  return layers.map((layer) => (
+    <div
+      key={layer}
+      aria-hidden="true"
+      className="auth-image-layer absolute inset-0 bg-cover"
+      style={{ backgroundImage: `url(${layer})`, backgroundPosition: 'center 30%' }}
+    />
+  ));
 }
 
 /** Calm heading block used at the top of each auth/onboarding step. */

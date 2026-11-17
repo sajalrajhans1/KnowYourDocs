@@ -1,21 +1,24 @@
 'use client';
 
 import { DOCUMENT_LIMITS } from '@kb/shared';
-import { ChevronRight, FileUp, Loader2, PenLine, Sparkles } from 'lucide-react';
+import { ChevronRight, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { AuthHeading, AuthLayout } from '@/components/auth/auth-layout';
 import { Field, PrimaryButton, TextAreaField } from '@/components/auth/field';
+import { StepTransition } from '@/components/auth/step-transition';
+import { SampleGlyph, UploadGlyph, WriteGlyph } from '@/components/chat/doc-glyphs';
 import { Spinner } from '@/components/ui/primitives';
 import { useFileUpload } from '@/hooks/use-file-upload';
 import { useAuth } from '@/lib/auth';
 import { displayName, NAME_MAX, needsOnboarding, updateProfile } from '@/lib/profile';
 import { useCreateDocument } from '@/lib/queries';
 import { SAMPLE_DOCUMENT, SAMPLE_QUESTION } from '@/lib/sample-document';
-import { cn } from '@/lib/utils';
 
 type Step = 'name' | 'document';
+const STEPS = ['name', 'document'] as const;
+const MODES = ['choose', 'write'] as const;
 
 /**
  * Two-step onboarding for new accounts: a name (used in greetings and the
@@ -60,32 +63,41 @@ export default function WelcomePage() {
           : 'Start with one document. You can always add more later.'
       }
     >
-      <Progress step={step} />
-      {step === 'name' ? (
-        <NameStep initial={displayName(user) ?? ''} onDone={() => setStep('document')} />
-      ) : (
-        <DocumentStep onBack={() => setStep('name')} onFinish={finish} />
-      )}
+      <StepDots step={step} />
+      <StepTransition
+        step={step}
+        order={STEPS}
+        render={(shown) =>
+          shown === 'name' ? (
+            <NameStep initial={displayName(user) ?? ''} onDone={() => setStep('document')} />
+          ) : (
+            <DocumentStep onBack={() => setStep('name')} onFinish={finish} />
+          )
+        }
+      />
     </AuthLayout>
   );
 }
 
-function Progress({ step }: { step: Step }) {
-  const current = step === 'name' ? 0 : 1;
+/** macOS-style page dots: the current step stretches into a pill. */
+function StepDots({ step }: { step: Step }) {
+  const current = STEPS.indexOf(step);
   return (
-    <div className="mb-10" aria-label={`Step ${current + 1} of 2`}>
-      <div className="flex gap-1.5">
-        {[0, 1].map((i) => (
-          <span
-            key={i}
-            className={cn(
-              'h-1 flex-1 rounded-full transition-colors duration-500',
-              i <= current ? 'bg-accent' : 'bg-white/[0.08]',
-            )}
-          />
-        ))}
-      </div>
-      <p className="mt-3 text-xs text-zinc-500">Step {current + 1} of 2</p>
+    <div
+      className="mb-10 flex items-center gap-1.5"
+      role="progressbar"
+      aria-valuemin={1}
+      aria-valuemax={STEPS.length}
+      aria-valuenow={current + 1}
+      aria-label={`Step ${current + 1} of ${STEPS.length}`}
+    >
+      {STEPS.map((s, i) => (
+        <span
+          key={s}
+          className="step-dot"
+          data-state={i === current ? 'current' : i < current ? 'done' : 'todo'}
+        />
+      ))}
     </div>
   );
 }
@@ -112,7 +124,7 @@ function NameStep({ initial, onDone }: { initial: string; onDone: () => void }) 
   }
 
   return (
-    <form onSubmit={submit} className="animate-fade-up">
+    <form onSubmit={submit}>
       <AuthHeading
         title="What should we call you?"
         subtitle="We’ll use your name to greet you. You can change it any time."
@@ -179,76 +191,82 @@ function DocumentStep({
   }
 
   return (
-    <div className="animate-fade-up">
+    <div>
       <AuthHeading
         title="Add your first document"
         subtitle="Answers come from what you add. Choose how you’d like to start."
       />
 
-      {mode === 'choose' ? (
-        <>
-          <input {...fileUpload.input} />
-          {/* Apple-style grouped list: one soft panel, quiet dividers. */}
-          <div className="divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03]">
-            <ChoiceRow
-              icon={<FileUp className="h-[18px] w-[18px]" />}
-              title="Upload a file"
-              description="PDF, TXT or Markdown, up to 10 MB"
-              onClick={fileUpload.openPicker}
-              loading={fileUpload.isUploading}
-            />
-            <ChoiceRow
-              icon={<PenLine className="h-[18px] w-[18px]" />}
-              title="Write or paste"
-              description="Notes, a policy, meeting minutes"
-              onClick={() => setMode('write')}
-            />
-            <ChoiceRow
-              icon={<Sparkles className="h-[18px] w-[18px]" />}
-              title="Try a sample"
-              description="A short handbook to see how it works"
-              onClick={addSample}
-              loading={create.isPending}
-            />
-          </div>
-        </>
-      ) : (
-        <form onSubmit={addOwn} className="space-y-3">
-          <Field
-            label="Title"
-            autoFocus
-            maxLength={DOCUMENT_LIMITS.titleMax}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-          <TextAreaField
-            label="Paste or write your text"
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-          />
-          {create.error && (
-            <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-300">
-              {create.error.message}
-            </p>
-          )}
-          <div className="pt-3">
-            <PrimaryButton
-              type="submit"
-              disabled={!title.trim() || !content.trim()}
-              loading={create.isPending}
-            >
-              Add document
-            </PrimaryButton>
-          </div>
-          <button
-            type="button"
-            onClick={() => setMode('choose')}
-            className="w-full py-2 text-sm text-zinc-500 transition-colors hover:text-zinc-200"
-          >
-            Choose another way
-          </button>
-        </form>
-      )}
+      <StepTransition
+        step={mode}
+        order={MODES}
+        render={(shown) =>
+          shown === 'choose' ? (
+            <>
+              <input {...fileUpload.input} />
+              {/* Apple-style grouped list: one soft panel, quiet dividers. */}
+              <div className="divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03]">
+                <ChoiceRow
+                  icon={<UploadGlyph />}
+                  title="Upload a file"
+                  description="PDF, TXT or Markdown, up to 10 MB"
+                  onClick={fileUpload.openPicker}
+                  loading={fileUpload.isUploading}
+                />
+                <ChoiceRow
+                  icon={<WriteGlyph />}
+                  title="Write or paste"
+                  description="Notes, a policy, meeting minutes"
+                  onClick={() => setMode('write')}
+                />
+                <ChoiceRow
+                  icon={<SampleGlyph />}
+                  title="Try a sample"
+                  description="A short handbook to see how it works"
+                  onClick={addSample}
+                  loading={create.isPending}
+                />
+              </div>
+            </>
+          ) : (
+            <form onSubmit={addOwn} className="space-y-3">
+              <Field
+                label="Title"
+                autoFocus
+                maxLength={DOCUMENT_LIMITS.titleMax}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+              <TextAreaField
+                label="Paste or write your text"
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+              />
+              {create.error && (
+                <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-300">
+                  {create.error.message}
+                </p>
+              )}
+              <div className="pt-3">
+                <PrimaryButton
+                  type="submit"
+                  disabled={!title.trim() || !content.trim()}
+                  loading={create.isPending}
+                >
+                  Add document
+                </PrimaryButton>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMode('choose')}
+                className="w-full py-2 text-sm text-zinc-500 transition-colors hover:text-zinc-200"
+              >
+                Choose another way
+              </button>
+            </form>
+          )
+        }
+      />
 
       <div className="mt-10 flex items-center justify-between text-sm">
         <button
@@ -292,16 +310,17 @@ function ChoiceRow({
       type="button"
       onClick={onClick}
       disabled={loading}
-      className="flex w-full items-center gap-4 px-4 py-4 text-left transition-colors hover:bg-white/[0.04] disabled:opacity-60"
+      className="group flex w-full items-center gap-4 px-4 py-3.5 text-left transition-colors hover:bg-white/[0.04] disabled:opacity-60"
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : icon}
+      <span className="relative flex h-10 w-10 shrink-0 items-center justify-center">
+        <span className={loading ? 'opacity-30' : undefined}>{icon}</span>
+        {loading && <Loader2 className="absolute h-4 w-4 animate-spin text-accent" />}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] text-zinc-50">{title}</span>
         <span className="block text-[13px] text-zinc-500">{description}</span>
       </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-zinc-600" />
+      <ChevronRight className="h-4 w-4 shrink-0 text-zinc-600 transition-transform group-hover:translate-x-0.5" />
     </button>
   );
 }

@@ -7,6 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
+import { ConfirmDialog, Quoted } from '@/components/ui/confirm-dialog';
 import { useAuth } from '@/lib/auth';
 import {
   useConversations,
@@ -144,11 +145,14 @@ export function ChatHistory() {
       )}
 
       {confirming && (
-        <ConfirmDelete
-          chat={confirming}
+        <ConfirmDialog
+          title="Delete chat?"
           onCancel={() => setConfirming(null)}
           onConfirm={() => confirmDelete(confirming)}
-        />
+        >
+          Are you sure you want to delete <Quoted>{confirming.title}</Quoted>? This removes the chat
+          and all its messages. It can’t be undone.
+        </ConfirmDialog>
       )}
     </div>
   );
@@ -335,80 +339,6 @@ function ChatMenu({
       >
         <Trash2 className="h-4 w-4" /> Delete
       </button>
-    </div>,
-    document.body,
-  );
-}
-
-/** Matches `.dialog-*[data-closing]` in globals.css. */
-const DIALOG_CLOSE_MS = 150;
-
-function ConfirmDelete({
-  chat,
-  onCancel,
-  onConfirm,
-}: {
-  chat: ConversationSummary;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  const [closing, setClosing] = useState(false);
-  const cancelRef = useRef<HTMLButtonElement>(null);
-
-  const close = (then: () => void) => {
-    if (closing) return;
-    setClosing(true);
-    window.setTimeout(then, DIALOG_CLOSE_MS);
-  };
-
-  useEffect(() => {
-    cancelRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close(onCancel);
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-4"
-      data-closing={closing ? '' : undefined}
-    >
-      <div
-        className="dialog-backdrop absolute inset-0 bg-black/60 backdrop-blur-[2px]"
-        onClick={() => close(onCancel)}
-      />
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="delete-chat-title"
-        aria-describedby="delete-chat-body"
-        className="dialog-panel relative w-full max-w-[400px] rounded-2xl border border-line bg-raised p-6 shadow-2xl shadow-black/50"
-      >
-        <h2 id="delete-chat-title" className="text-lg font-semibold text-zinc-50">
-          Delete chat?
-        </h2>
-        <p id="delete-chat-body" className="mt-2 text-sm leading-relaxed text-zinc-400">
-          Are you sure you want to delete{' '}
-          <span className="font-medium break-words text-zinc-100">“{chat.title}”</span>? This
-          removes the chat and all its messages. It can’t be undone.
-        </p>
-        <div className="mt-6 flex justify-end gap-2">
-          <button
-            ref={cancelRef}
-            onClick={() => close(onCancel)}
-            className="h-10 rounded-full px-5 text-sm font-medium text-zinc-100 transition-colors hover:bg-hover"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={() => close(onConfirm)}
-            className="h-10 rounded-full bg-red-600 px-5 text-sm font-medium text-white transition-colors hover:bg-red-500 active:scale-[0.98]"
-          >
-            Delete
-          </button>
-        </div>
-      </div>
     </div>,
     document.body,
   );

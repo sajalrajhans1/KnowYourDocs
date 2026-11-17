@@ -82,7 +82,10 @@ function LoginForm({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }
 
   return (
     <>
-      <AuthHeading title={title} subtitle={subtitle} />
+      {/* Switching sign-in / sign-up keeps what was typed; only the heading animates. */}
+      <div key={mode} className="step-in">
+        <AuthHeading title={title} subtitle={subtitle} />
+      </div>
 
       <form onSubmit={submit} className="space-y-3">
         <Field

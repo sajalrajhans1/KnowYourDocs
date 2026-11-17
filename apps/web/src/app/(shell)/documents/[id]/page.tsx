@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { DocumentEditor } from '@/components/documents/document-editor';
 import { StatusBadge, TagPill } from '@/components/documents/status-badge';
 import { LazyMarkdown as Markdown } from '@/components/markdown-lazy';
+import { ConfirmDialog, Quoted } from '@/components/ui/confirm-dialog';
 import { Button, ErrorNote, Spinner } from '@/components/ui/primitives';
 import {
   useDeleteDocument,
@@ -25,6 +26,7 @@ export default function DocumentPage() {
   const remove = useDeleteDocument();
   const reindex = useReindexDocument(id);
   const [editing, setEditing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   if (isLoading) {
     return (
@@ -42,7 +44,7 @@ export default function DocumentPage() {
   }
 
   function handleDelete() {
-    if (!confirm(`Delete "${doc!.title}"? This also removes its embeddings.`)) return;
+    setConfirmingDelete(false);
     remove.mutate(id, {
       onSuccess: () => {
         toast.success('Document deleted');
@@ -54,6 +56,16 @@ export default function DocumentPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 pt-16 pb-12 sm:px-6">
+      {confirmingDelete && (
+        <ConfirmDialog
+          title="Delete document?"
+          onCancel={() => setConfirmingDelete(false)}
+          onConfirm={handleDelete}
+        >
+          Are you sure you want to delete <Quoted>{doc.title}</Quoted>? It will be removed from your
+          knowledge base, so answers can no longer use it. It can’t be undone.
+        </ConfirmDialog>
+      )}
       <Link
         href="/documents"
         className="mb-4 inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
@@ -101,7 +113,7 @@ export default function DocumentPage() {
                 <Button
                   variant="danger"
                   size="sm"
-                  onClick={handleDelete}
+                  onClick={() => setConfirmingDelete(true)}
                   loading={remove.isPending}
                 >
                   <Trash2 className="h-4 w-4" />

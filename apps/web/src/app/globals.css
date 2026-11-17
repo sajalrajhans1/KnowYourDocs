@@ -413,3 +413,49 @@ html[data-sidebar-ready] .kyd-sidebar {
   .glyph-write-caret, .group:hover .glyph-write-line, .group:hover .glyph-write-caret { animation: none; }
   .glyph-upload-file { transition: none; }
 }
+
+/* ---------------------------------------------------------------------------
+   Auth & onboarding: step transitions, step dots, image cross-fade.
+   --------------------------------------------------------------------------- */
+.step-in { animation: step-in 360ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.step-out { animation: step-out 170ms cubic-bezier(0.4, 0, 1, 1) both; }
+@keyframes step-in {
+  from { opacity: 0; transform: translateX(calc(var(--step-dir, 1) * 28px)); filter: blur(2px); }
+}
+@keyframes step-out {
+  to { opacity: 0; transform: translateX(calc(var(--step-dir, 1) * -20px)); filter: blur(2px); }
+}
+.auto-height { transition: height 320ms cubic-bezier(0.16, 1, 0.3, 1); overflow: clip; overflow-clip-margin: 12px; }
+
+/* Page-control dots, like macOS / iOS: the current step stretches into a pill. */
+.step-dot {
+  height: 6px;
+  width: 6px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.16);
+  transition: width 420ms cubic-bezier(0.34, 1.4, 0.64, 1), background-color 300ms ease;
+}
+.step-dot[data-state='current'] { width: 22px; background: #4b8bf5; }
+.step-dot[data-state='done'] { background: rgb(75 139 245 / 0.45); }
+
+.auth-image-layer { animation: auth-image-in 700ms ease-out both; }
+@keyframes auth-image-in { from { opacity: 0; transform: scale(1.03); } }
+.auth-caption { animation: fade-up 500ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms both; }
+.auth-form-in { animation: step-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both; --step-dir: 0.6; }
+
+@media (prefers-reduced-motion: reduce) {
+  .step-in, .step-out, .auth-image-layer, .auth-caption, .auth-form-in { animation: none; }
+  .auto-height, .step-dot { transition: none; }
+}
+
+.glyph-sample-back, .glyph-sample-front, .glyph-sample-ribbon {
+  transform-box: view-box;
+  transition: transform 320ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.glyph-sample-back { transform-origin: 18px 34px; }
+.group:hover .glyph-sample-back, .group:focus-visible .glyph-sample-back { transform: rotate(7deg) translateX(1px); }
+.group:hover .glyph-sample-front, .group:focus-visible .glyph-sample-front { transform: translateY(-1px); }
+.group:hover .glyph-sample-ribbon, .group:focus-visible .glyph-sample-ribbon { transform: translateY(1.5px); }
+@media (prefers-reduced-motion: reduce) {
+  .glyph-sample-back, .glyph-sample-front, .glyph-sample-ribbon { transition: none; }
+}

@@ -77,3 +77,48 @@ export function UploadGlyph() {
     </svg>
   );
 }
+
+/** A small handbook: two stacked pages with a bookmark ribbon. */
+export function SampleGlyph() {
+  return (
+    <svg viewBox="0 0 36 38" width="36" height="38" aria-hidden="true" className="glyph-sample">
+      <defs>
+        <linearGradient id="kyd-glyph-book" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#3a3a40" />
+          <stop offset="1" stopColor="#2a2a2f" />
+        </linearGradient>
+      </defs>
+      <rect
+        className="glyph-sample-back"
+        x="9"
+        y="5"
+        width="20"
+        height="27"
+        rx="2.5"
+        fill="#26262b"
+        stroke="#4a4a51"
+        strokeWidth="1"
+      />
+      <g className="glyph-sample-front">
+        <rect
+          x="6.5"
+          y="6.5"
+          width="20"
+          height="27"
+          rx="2.5"
+          fill="url(#kyd-glyph-book)"
+          stroke="#55555c"
+          strokeWidth="1"
+        />
+        <rect x="10" y="17" width="12" height="1.8" rx="0.9" fill="#8b8b93" />
+        <rect x="10" y="21.5" width="10" height="1.8" rx="0.9" fill="#8b8b93" />
+        <rect x="10" y="26" width="7" height="1.8" rx="0.9" fill="#8b8b93" />
+        <path
+          className="glyph-sample-ribbon"
+          d="M18.5 6.5h4.5v8.5l-2.25-1.8-2.25 1.8Z"
+          fill="#4b8bf5"
+        />
+      </g>
+    </svg>
+  );
+}
