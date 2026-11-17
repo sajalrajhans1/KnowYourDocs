@@ -152,3 +152,76 @@ html:not([data-entered]) .enter-fade {
     animation: none !important;
   }
 }
+
+/*
+ * Sidebar state lives on <html>: an inline script in <head> sets
+ * data-sidebar="closed" from the saved preference *before the first paint*, so
+ * a collapsed sidebar renders collapsed immediately (no open-then-close flash).
+ * React only flips the attribute when toggling. Transitions switch on once the
+ * page is ready (data-sidebar-ready), so the restored state never animates.
+ */
+.kyd-sidebar {
+  width: 260px;
+}
+.kyd-fade {
+  transition: opacity 200ms ease 75ms;
+}
+.kyd-item {
+  width: 100%;
+}
+.kyd-rail-icon {
+  opacity: 0;
+}
+html[data-sidebar-ready] .kyd-sidebar {
+  transition:
+    width 200ms cubic-bezier(0.4, 0, 0.2, 1),
+    translate 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (min-width: 768px) {
+  html[data-sidebar='closed'] .kyd-sidebar {
+    width: 56px;
+  }
+  html[data-sidebar='closed'] .kyd-fade {
+    opacity: 0;
+    pointer-events: none;
+    transition-delay: 0ms;
+  }
+  /* Panel-only content: fade out, then leave the tab order / a11y tree. */
+  html[data-sidebar='closed'] .kyd-panel-only {
+    visibility: hidden;
+    transition:
+      opacity 200ms ease,
+      visibility 0s linear 200ms;
+  }
+  html[data-sidebar='closed'] .kyd-item {
+    width: 40px;
+  }
+  /* In the rail, hovering the logo swaps it for an "open sidebar" icon. */
+  html[data-sidebar='closed'] .kyd-toggle:hover .kyd-logo {
+    opacity: 0;
+  }
+  html[data-sidebar='closed'] .kyd-toggle:hover .kyd-rail-icon {
+    opacity: 1;
+  }
+}
+
+/* Phones: a full-width panel that slides over the page; hidden until opened. */
+@media (max-width: 767px) {
+  .kyd-sidebar {
+    position: fixed;
+    inset-block: 0;
+    left: 0;
+    translate: -100% 0;
+  }
+  .kyd-sidebar[data-mobile-open] {
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kyd-sidebar,
+  .kyd-fade {
+    transition: none !important;
+  }
+}

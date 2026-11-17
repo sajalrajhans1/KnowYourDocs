@@ -23,12 +23,14 @@ import { cn } from '@/lib/utils';
 /**
  * Sidebar that collapses like ChatGPT's: the panel's width animates while the
  * content keeps a fixed 260px layout and is clipped, so nothing re-wraps mid-way.
- * Every icon sits on the same vertical line (x = RAIL / 2) in both states, so
- * icons stay put and only labels fade.
+ * Every icon sits on the same vertical line in both states, so icons stay put
+ * and only labels fade.
+ *
+ * Width, fades and the rail's hover swap are CSS driven by <html data-sidebar>
+ * (see globals.css), which is set before the first paint. `open` here only
+ * drives accessibility details (labels, tab order).
  */
 const PANEL = 260;
-const RAIL = 56;
-const EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
 
 const NAV = [
   { href: '/', label: 'New chat', icon: SquarePen, match: (p: string) => p === '/' },
@@ -40,23 +42,16 @@ const NAV = [
   },
 ];
 
-/** Fades labels and panel-only content in/out with the width animation. */
-const fade = (open: boolean) =>
-  cn(
-    'transition-opacity duration-200 motion-reduce:transition-none',
-    open ? 'opacity-100 delay-75' : 'pointer-events-none opacity-0',
-  );
-
 export function Sidebar({
   open,
   onToggle,
-  animate,
+  mobileOpen,
   offscreen = false,
 }: {
   open: boolean;
   onToggle: () => void;
-  /** Off for the very first paint, so a remembered "closed" state doesn't animate. */
-  animate: boolean;
+  /** Phones: whether the sliding panel is shown. */
+  mobileOpen: boolean;
   /** Phones: the closed panel is off-screen, so take it out of tab order and the a11y tree. */
   offscreen?: boolean;
 }) {
@@ -65,16 +60,8 @@ export function Sidebar({
   return (
     <aside
       inert={offscreen}
-      style={{
-        width: open ? PANEL : RAIL,
-        transition: animate ? `width 200ms ${EASE}, translate 200ms ${EASE}` : 'none',
-      }}
-      className={cn(
-        'enter-left relative z-40 h-full shrink-0 overflow-hidden border-r border-line bg-sidebar motion-reduce:transition-none',
-        // Phones: a full-width panel that slides over the page instead of a rail.
-        'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:!w-[260px]',
-        !open && 'max-md:-translate-x-full',
-      )}
+      data-mobile-open={mobileOpen ? '' : undefined}
+      className="kyd-sidebar enter-left relative z-40 h-full shrink-0 overflow-hidden border-r border-line bg-sidebar"
     >
       <div className="flex h-full flex-col" style={{ width: PANEL }}>
         {/* Header: the logo is the toggle; in the rail it turns into an "open" icon on hover */}
@@ -83,26 +70,19 @@ export function Sidebar({
             onClick={onToggle}
             aria-label={open ? 'Close sidebar' : 'Open sidebar'}
             title={open ? undefined : 'Open sidebar'}
-            className="group flex h-10 items-center gap-2 rounded-lg text-zinc-100 hover:bg-hover"
+            className="kyd-toggle flex h-10 items-center gap-2 rounded-lg text-zinc-100 hover:bg-hover"
           >
             <span className="relative flex h-10 w-10 shrink-0 items-center justify-center">
-              <LogoMark
-                className={cn('transition-opacity duration-150', !open && 'group-hover:opacity-0')}
-              />
-              {!open && (
-                <PanelLeftOpen className="absolute h-[18px] w-[18px] text-zinc-300 opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
-              )}
+              <LogoMark className="kyd-logo transition-opacity duration-150" />
+              <PanelLeftOpen className="kyd-rail-icon absolute h-[18px] w-[18px] text-zinc-300 transition-opacity duration-150" />
             </span>
-            <Wordmark className={cn('pr-2', fade(open))} />
+            <Wordmark className="kyd-fade pr-2" />
           </button>
           <button
             onClick={onToggle}
             aria-label="Close sidebar"
             tabIndex={open ? 0 : -1}
-            className={cn(
-              'absolute right-2 flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-hover hover:text-zinc-100',
-              fade(open),
-            )}
+            className="kyd-fade absolute right-2 flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-hover hover:text-zinc-100"
           >
             <PanelLeftClose className="h-[18px] w-[18px]" />
           </button>
@@ -116,20 +96,19 @@ export function Sidebar({
               title={open ? undefined : label}
               aria-label={label}
               className={cn(
-                'flex h-10 items-center rounded-lg text-sm text-zinc-100 transition-colors hover:bg-hover',
-                open ? 'w-full' : 'w-10',
+                'kyd-item flex h-10 items-center rounded-lg text-sm text-zinc-100 transition-colors hover:bg-hover',
                 match(pathname) && 'bg-hover',
               )}
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center">
                 <Icon className="h-[18px] w-[18px]" />
               </span>
-              <span className={cn('whitespace-nowrap', fade(open))}>{label}</span>
+              <span className="kyd-fade whitespace-nowrap">{label}</span>
             </Link>
           ))}
         </nav>
 
-        <div className={cn('min-h-0 flex-1 overflow-y-auto', fade(open))} inert={!open}>
+        <div className="kyd-fade kyd-panel-only min-h-0 flex-1 overflow-y-auto">
           <ChatHistory />
         </div>
 
@@ -196,7 +175,7 @@ function SidebarFooter({ open }: { open: boolean }) {
   if (viewer === 'loading') return null;
 
   return (
-    <div className={cn('border-t border-line p-4', fade(open))} inert={!open}>
+    <div className="kyd-fade kyd-panel-only border-t border-line p-4">
       <p className="text-[15px] leading-snug font-semibold text-zinc-50">
         {viewer === 'guest' ? 'Keep what you’ve added' : 'Your docs, your answers'}
       </p>
@@ -270,17 +249,14 @@ function ProfileButton({ open }: { open: boolean }) {
         aria-label="Account menu"
         aria-expanded={menu}
         title={open ? undefined : (name ?? user?.email)}
-        className={cn(
-          'flex h-10 items-center rounded-lg text-left hover:bg-hover',
-          open ? 'w-full' : 'w-10',
-        )}
+        className={cn('kyd-item flex h-10 items-center rounded-lg text-left hover:bg-hover')}
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center">
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-600 text-xs font-semibold text-zinc-50">
             {initialsFor(user)}
           </span>
         </span>
-        <span className={cn('min-w-0 pr-2 leading-tight', fade(open))}>
+        <span className="kyd-fade min-w-0 pr-2 leading-tight">
           <span className="block truncate text-sm text-zinc-100">{name ?? user?.email}</span>
           {name && <span className="block truncate text-xs text-zinc-500">{user?.email}</span>}
         </span>

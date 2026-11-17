@@ -9,16 +9,10 @@ import { needsOnboarding } from '@/lib/profile';
 import { cn } from '@/lib/utils';
 import { Sidebar } from './sidebar';
 
+/** Must match the key read by the inline script in app/layout.tsx. */
 const STORAGE_KEY = 'kyd.sidebar-open';
 
-function readStoredOpen(): boolean | null {
-  try {
-    const value = localStorage.getItem(STORAGE_KEY);
-    return value === null ? null : value === '1';
-  } catch {
-    return null;
-  }
-}
+const root = () => document.documentElement;
 
 /**
  * Layout for every page: a collapsible sidebar (full panel or icon rail) and a
@@ -28,43 +22,53 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { viewer, user } = useAuth();
-  const [open, setOpen] = useState(true);
+  // Desktop: mirrors <html data-sidebar>, which the <head> script already set
+  // from the saved preference before the first paint. Phones: separate state
+  // that always starts closed.
+  const [desktopOpen, setDesktopOpen] = useState(true);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
 
   // New members finish onboarding (name + first document) before using the app.
   useEffect(() => {
     if (viewer === 'member' && needsOnboarding(user)) router.replace('/welcome');
   }, [viewer, user, router]);
-  const [isMobile, setIsMobile] = useState(false);
-  const [animate, setAnimate] = useState(false);
 
-  // Restore the user's choice (closed by default on small screens), then turn
-  // on animations, so a remembered state is applied instantly, not animated.
   useEffect(() => {
-    const mobile = window.matchMedia('(max-width: 767px)').matches;
-    setIsMobile(mobile);
-    setOpen(mobile ? false : (readStoredOpen() ?? true));
-    const frame = requestAnimationFrame(() => setAnimate(true));
-    return () => cancelAnimationFrame(frame);
+    setDesktopOpen(root().dataset.sidebar !== 'closed');
+    const query = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMobile(query.matches);
+    sync();
+    query.addEventListener('change', sync);
+    // Enable the slide transition only after the restored state has painted.
+    const frame = requestAnimationFrame(() => (root().dataset.sidebarReady = ''));
+    return () => {
+      query.removeEventListener('change', sync);
+      cancelAnimationFrame(frame);
+    };
   }, []);
 
-  // On mobile the panel overlays the page, so close it after navigating.
-  useEffect(() => {
-    if (isMobile) setOpen(false);
-  }, [pathname, isMobile]);
+  // On phones the panel overlays the page, so close it after navigating.
+  useEffect(() => setMobileOpen(false), [pathname]);
 
   const toggle = useCallback(() => {
-    setOpen((value) => {
+    if (isMobile) {
+      setMobileOpen((v) => !v);
+      return;
+    }
+    setDesktopOpen((value) => {
       const next = !value;
-      if (!isMobile) {
-        try {
-          localStorage.setItem(STORAGE_KEY, next ? '1' : '0');
-        } catch {
-          // Private mode: the preference just isn't remembered.
-        }
+      root().dataset.sidebar = next ? 'open' : 'closed';
+      try {
+        localStorage.setItem(STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // Private mode: the preference just isn't remembered.
       }
       return next;
     });
   }, [isMobile]);
+
+  const open = isMobile ? mobileOpen : desktopOpen;
 
   // Same shortcut as ChatGPT: Ctrl/Cmd + Shift + S toggles the sidebar.
   useEffect(() => {
@@ -80,8 +84,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-full overflow-hidden bg-canvas">
-      <Sidebar open={open} onToggle={toggle} animate={animate} offscreen={isMobile && !open} />
-      {isMobile && open && (
+      <Sidebar
+        open={open}
+        onToggle={toggle}
+        mobileOpen={mobileOpen}
+        offscreen={isMobile && !mobileOpen}
+      />
+      {isMobile && mobileOpen && (
         <button
           aria-label="Close sidebar"
           className="fixed inset-0 z-30 bg-black/50"
@@ -89,7 +98,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         />
       )}
       <div className="relative flex min-w-0 flex-1 flex-col">
-        <TopBar showLogo={isMobile && !open} onOpenSidebar={toggle} />
+        <TopBar showLogo={isMobile && !mobileOpen} onOpenSidebar={toggle} />
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       </div>
     </div>

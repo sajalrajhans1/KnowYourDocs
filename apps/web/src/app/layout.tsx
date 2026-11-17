@@ -15,9 +15,23 @@ export const viewport: Viewport = {
   themeColor: '#262624',
 };
 
+/**
+ * Runs before the first paint: applies the saved sidebar state so a collapsed
+ * sidebar never renders open first. Kept tiny and dependency-free.
+ */
+const SIDEBAR_STATE_SCRIPT = `try{if(localStorage.getItem('kyd.sidebar-open')==='0')document.documentElement.dataset.sidebar='closed'}catch(e){}`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`dark ${geist.variable} ${sourceSerif.variable}`}>
+    // The inline script and later effects add data-* attributes to <html>.
+    <html
+      lang="en"
+      className={`dark ${geist.variable} ${sourceSerif.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SIDEBAR_STATE_SCRIPT }} />
+      </head>
       <body>
         <Providers>{children}</Providers>
       </body>
