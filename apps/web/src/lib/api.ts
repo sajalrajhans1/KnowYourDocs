@@ -7,6 +7,7 @@ import {
   type DocumentDetail,
   type DocumentSummary,
   isApiErrorBody,
+  type ModelsResponse,
   type UpdateDocumentInput,
   type UsageSummary,
 } from '@kb/shared';
@@ -73,6 +74,8 @@ async function json<T>(path: string, init?: RequestInit, mode?: AuthMode): Promi
 
 /** Typed client for the NestJS API. Contracts come from @kb/shared. */
 export const api = {
+  models: () => json<ModelsResponse>('/models', undefined, 'public'),
+
   documents: {
     list: (params: { q?: string; tag?: string } = {}) => {
       const qs = new URLSearchParams(

@@ -27,7 +27,7 @@ export interface PromptInputProps {
   isStreaming?: boolean;
   placeholder?: string;
   className?: string;
-  /** Shown bottom-left of the open card (shortcuts, scope, etc.). */
+  /** Bottom-left of the open card: controls such as the model picker, or a short hint. */
   hint?: React.ReactNode;
   collapsedWidth?: number;
   expandedWidth?: number;
@@ -152,9 +152,11 @@ export function PromptInput({
           borderRadius: 26,
           height: expanded ? containerHeight : COLLAPSED_HEIGHT,
           transition: typing ? TYPING_TRANSITION : SPRING_TRANSITION,
+          // Open: let menus in the action row (model picker) escape the card.
+          overflow: expanded ? 'visible' : 'hidden',
         }}
         className={cn(
-          'relative w-full overflow-hidden border border-line bg-raised shadow-[0_10px_40px_-16px_rgb(0_0_0/0.6)]',
+          'relative w-full border border-line bg-raised shadow-[0_10px_40px_-16px_rgb(0_0_0/0.6)]',
           'transition-colors hover:border-zinc-700 focus-within:border-zinc-600',
           expanded ? 'cursor-text' : 'cursor-default',
         )}

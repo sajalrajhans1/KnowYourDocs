@@ -11,6 +11,7 @@ import { useChat } from '@/hooks/use-chat';
 import { useAuth } from '@/lib/auth';
 import { useConversation, useDocument, useDocuments } from '@/lib/queries';
 import { MessageBubble } from './message-bubble';
+import { ModelPicker, useSelectedModel } from './model-picker';
 
 export function ChatScreen(props: { conversationId?: string }) {
   return (
@@ -25,6 +26,7 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
   const pathname = usePathname();
   const scopedDocId = useSearchParams().get('doc') ?? undefined;
   const { data: scopedDoc } = useDocument(scopedDocId);
+  const { modelId, models, select } = useSelectedModel();
 
   const conversation = useConversation(conversationId);
   const chat = useChat(conversationId, conversation.data?.messages);
@@ -57,35 +59,40 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
   }
 
   const send = (text: string) =>
-    void chat.send(text, { documentIds: scopedDocId ? [scopedDocId] : undefined });
+    void chat.send(text, {
+      documentIds: scopedDocId ? [scopedDocId] : undefined,
+      model: modelId,
+    });
 
   const placeholder = scopedDoc
     ? `Ask about “${scopedDoc.title}”`
     : 'Ask anything about your documents';
 
-  // Bottom-left of the open input: the document scope if there is one, else shortcuts.
-  const hint = scopedDocId ? (
-    <span className="flex min-w-0 items-center gap-1.5 text-zinc-400">
-      <FileText className="h-3.5 w-3.5 shrink-0" />
-      <span className="shrink-0">Only searching</span>
-      <Link
-        href={`/documents/${scopedDocId}`}
-        className="truncate font-medium text-zinc-200 hover:underline"
-      >
-        {scopedDoc?.title ?? 'this document'}
-      </Link>
-      <button
-        type="button"
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => router.replace(pathname)}
-        className="shrink-0 rounded p-0.5 hover:bg-hover"
-        aria-label="Search all documents"
-      >
-        <X className="h-3 w-3" />
-      </button>
-    </span>
-  ) : (
-    <span>Enter to send · Shift + Enter for a new line</span>
+  // Bottom-left of the open input: the model picker, plus the document scope if any.
+  const hint = (
+    <div className="flex min-w-0 items-center gap-1">
+      <ModelPicker modelId={modelId} models={models} onSelect={select} />
+      {scopedDocId && (
+        <span className="flex min-w-0 items-center gap-1.5 border-l border-line pl-2.5 text-zinc-400">
+          <FileText className="h-3.5 w-3.5 shrink-0" />
+          <Link
+            href={`/documents/${scopedDocId}`}
+            className="truncate font-medium text-zinc-200 hover:underline"
+          >
+            {scopedDoc?.title ?? 'this document'}
+          </Link>
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => router.replace(pathname)}
+            className="shrink-0 rounded p-0.5 hover:bg-hover"
+            aria-label="Search all documents"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </span>
+      )}
+    </div>
   );
 
   if (chat.messages.length === 0) {
