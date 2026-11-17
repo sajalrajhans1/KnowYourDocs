@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { LogoMark, Wordmark } from '@/components/logo';
 import { initialsFor, useAuth } from '@/lib/auth';
+import { displayName } from '@/lib/profile';
 import { useConversations, useDeleteConversation } from '@/lib/queries';
 import { getSupabase } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
@@ -219,6 +220,7 @@ function ProfileButton({ open }: { open: boolean }) {
   const router = useRouter();
   const [menu, setMenu] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const name = displayName(user);
 
   useEffect(() => {
     if (!menu) return;
@@ -244,7 +246,10 @@ function ProfileButton({ open }: { open: boolean }) {
       {menu && (
         // Fixed, so the collapsing panel's clipping can't cut the menu off.
         <div className="animate-fade-up fixed bottom-16 left-2 z-50 w-56 overflow-hidden rounded-xl border border-line bg-raised p-1 shadow-2xl shadow-black/40">
-          <p className="truncate px-3 py-2 text-xs text-zinc-400">{user?.email}</p>
+          <div className="px-3 py-2">
+            {name && <p className="truncate text-sm font-medium text-zinc-50">{name}</p>}
+            <p className="truncate text-xs text-zinc-400">{user?.email}</p>
+          </div>
           <Link
             href="/usage"
             onClick={() => setMenu(false)}
@@ -264,7 +269,7 @@ function ProfileButton({ open }: { open: boolean }) {
         onClick={() => setMenu((v) => !v)}
         aria-label="Account menu"
         aria-expanded={menu}
-        title={open ? undefined : user?.email}
+        title={open ? undefined : (name ?? user?.email)}
         className={cn(
           'flex h-10 items-center rounded-lg text-left hover:bg-hover',
           open ? 'w-full' : 'w-10',
@@ -275,8 +280,9 @@ function ProfileButton({ open }: { open: boolean }) {
             {initialsFor(user)}
           </span>
         </span>
-        <span className={cn('min-w-0 truncate pr-2 text-sm text-zinc-100', fade(open))}>
-          {user?.email}
+        <span className={cn('min-w-0 pr-2 leading-tight', fade(open))}>
+          <span className="block truncate text-sm text-zinc-100">{name ?? user?.email}</span>
+          {name && <span className="block truncate text-xs text-zinc-500">{user?.email}</span>}
         </span>
       </button>
     </div>

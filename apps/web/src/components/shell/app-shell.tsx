@@ -2,9 +2,10 @@
 
 import { PanelLeftOpen } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth';
+import { needsOnboarding } from '@/lib/profile';
 import { cn } from '@/lib/utils';
 import { Sidebar } from './sidebar';
 
@@ -25,7 +26,14 @@ function readStoredOpen(): boolean | null {
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { viewer, user } = useAuth();
   const [open, setOpen] = useState(true);
+
+  // New members finish onboarding (name + first document) before using the app.
+  useEffect(() => {
+    if (viewer === 'member' && needsOnboarding(user)) router.replace('/welcome');
+  }, [viewer, user, router]);
   const [isMobile, setIsMobile] = useState(false);
   const [animate, setAnimate] = useState(false);
 

@@ -29,8 +29,9 @@ function LoginForm() {
     setMode(params.get('mode') === 'signup' ? 'signup' : 'signin');
   }, [params]);
 
-  function done() {
-    router.replace('/');
+  /** New accounts go through onboarding; returning ones go home. */
+  function done(next = '/') {
+    router.replace(next);
     router.refresh();
   }
 
@@ -56,7 +57,7 @@ function LoginForm() {
           { emailRedirectTo: `${window.location.origin}/auth/callback` },
         );
         if (error) return setError(error.message);
-        if (data.user?.email === email) return done();
+        if (data.user?.email === email) return done('/welcome');
         return setNotice('Check your inbox to confirm your email. Your documents are kept.');
       }
 
@@ -71,7 +72,7 @@ function LoginForm() {
         setMode('signin');
         return;
       }
-      done();
+      done('/welcome');
     } finally {
       setLoading(false);
     }

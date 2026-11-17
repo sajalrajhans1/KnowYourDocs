@@ -11,6 +11,7 @@ import { ErrorNote, Spinner } from '@/components/ui/primitives';
 import { useChat } from '@/hooks/use-chat';
 import { useAuth } from '@/lib/auth';
 import { pickGreeting } from '@/lib/greeting';
+import { firstName } from '@/lib/profile';
 import { useConversation, useDocument, useDocuments } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { MessageBubble } from './message-bubble';
@@ -27,7 +28,10 @@ export function ChatScreen(props: { conversationId?: string }) {
 function ChatScreenInner({ conversationId }: { conversationId?: string }) {
   const router = useRouter();
   const pathname = usePathname();
-  const scopedDocId = useSearchParams().get('doc') ?? undefined;
+  const searchParams = useSearchParams();
+  const scopedDocId = searchParams.get('doc') ?? undefined;
+  // A suggested first question (from onboarding), pre-filled but not sent.
+  const suggested = searchParams.get('q') ?? '';
   const { data: scopedDoc } = useDocument(scopedDocId);
   const { modelId, models, select } = useSelectedModel();
 
@@ -109,6 +113,8 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
           <Greeting />
           <div className="flex justify-center">
             <PromptInput
+              key={suggested}
+              defaultValue={suggested}
               onSubmit={send}
               onStop={chat.stop}
               isStreaming={chat.isStreaming}
@@ -189,8 +195,14 @@ function DocumentsHint() {
  * an invisible placeholder holds the same height so nothing shifts when it appears.
  */
 function Greeting() {
+  const { viewer, user } = useAuth();
+  const name = firstName(user);
   const [text, setText] = useState<string | null>(null);
-  useEffect(() => setText(pickGreeting()), []);
+
+  // Wait until we know who it is, so a named greeting doesn't replace a plain one.
+  useEffect(() => {
+    if (viewer !== 'loading') setText(pickGreeting({ name }));
+  }, [viewer, name]);
 
   return (
     <h1

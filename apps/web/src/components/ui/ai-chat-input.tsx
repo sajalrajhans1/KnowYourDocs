@@ -34,6 +34,8 @@ export interface PromptInputProps {
   maxLength?: number;
   /** Start open (e.g. under an existing conversation). */
   defaultExpanded?: boolean;
+  /** Pre-filled text (e.g. a suggested question); opens the card. */
+  defaultValue?: string;
 }
 
 export function PromptInput({
@@ -47,10 +49,11 @@ export function PromptInput({
   expandedWidth = 720,
   maxLength,
   defaultExpanded = false,
+  defaultValue = '',
 }: PromptInputProps) {
-  const [expanded, setExpanded] = useState(defaultExpanded);
+  const [expanded, setExpanded] = useState(defaultExpanded || defaultValue !== '');
   const [typing, setTyping] = useState(false);
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(defaultValue);
   const [textareaHeight, setTextareaHeight] = useState(MIN_TEXTAREA);
   const [isScrolling, setIsScrolling] = useState(false);
 

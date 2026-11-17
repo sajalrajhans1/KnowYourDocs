@@ -9,7 +9,8 @@ export async function GET(request: NextRequest) {
   if (code) {
     const supabase = await getServerSupabase();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(`${origin}/documents`);
+    // The app shell sends new accounts on to onboarding.
+    if (!error) return NextResponse.redirect(`${origin}/`);
   }
   return NextResponse.redirect(`${origin}/login?error=confirmation_failed`);
 }
