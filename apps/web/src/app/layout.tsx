@@ -17,9 +17,10 @@ export const viewport: Viewport = {
 
 /**
  * Runs before the first paint: applies the saved sidebar state so a collapsed
- * sidebar never renders open first. Kept tiny and dependency-free.
+ * sidebar never renders open first. Collapsed by default; it opens only for
+ * visitors who opened it before. Kept tiny and dependency-free.
  */
-const SIDEBAR_STATE_SCRIPT = `try{if(localStorage.getItem('kyd.sidebar-open')==='0')document.documentElement.dataset.sidebar='closed'}catch(e){}`;
+const SIDEBAR_STATE_SCRIPT = `try{if(localStorage.getItem('kyd.sidebar-open')!=='1')document.documentElement.dataset.sidebar='closed'}catch(e){document.documentElement.dataset.sidebar='closed'}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
