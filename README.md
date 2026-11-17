@@ -10,6 +10,7 @@ A full-stack, AI-powered knowledge base. You write documents (Markdown or plain 
 | **Database** | Supabase Postgres + pgvector (HNSW) + Supabase Auth + Row Level Security                                                    |
 | **AI**       | OpenAI SDK against _any_ OpenAI-compatible provider (Gemini by default; OpenAI, Groq, Together, OpenRouter, Ollama, custom) |
 
+> 🌐 **Live demo: [knowyourdocs.vercel.app](https://knowyourdocs.vercel.app)** (sign up with any email; the API runs on Render's free plan, so the first request after idle can take ~50 s to wake it)
 > 🎥 **Loom: app walkthrough**: _link coming_
 > 🎥 **Loom: how I used AI to build it**: _link coming_
 
