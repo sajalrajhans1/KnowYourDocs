@@ -146,7 +146,10 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
         <HeroGlow />
         <div className="relative w-full max-w-[720px]">
           <Greeting />
-          <div className="flex justify-center">
+          <div
+            className="enter-up flex justify-center"
+            style={{ '--enter-delay': '140ms' } as React.CSSProperties}
+          >
             <PromptInput
               key={suggested}
               defaultValue={suggested}
@@ -198,7 +201,7 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
 /** A soft blue aurora behind the hero, echoing the brand reference. */
 function HeroGlow() {
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0">
+    <div aria-hidden className="enter-fade pointer-events-none absolute inset-0">
       <div className="absolute bottom-[-30%] left-1/2 h-[70%] w-[120%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgb(75_139_245/0.16),transparent)]" />
       <div className="absolute top-[-20%] left-[-10%] h-[50%] w-[50%] rounded-full bg-[radial-gradient(closest-side,rgb(150_160_255/0.06),transparent)]" />
     </div>
@@ -215,7 +218,10 @@ function DocumentsHint() {
     return <div className="h-10" />;
   }
   return (
-    <div className="mt-6 flex justify-center">
+    <div
+      className="enter-up mt-6 flex justify-center"
+      style={{ '--enter-delay': '280ms' } as React.CSSProperties}
+    >
       <Link
         href="/documents/new"
         className="group flex items-center gap-2 rounded-full border border-line px-4 py-2 text-sm text-zinc-300 transition-colors hover:border-zinc-600 hover:text-zinc-50"
@@ -245,7 +251,7 @@ function Greeting() {
     <h1
       className={cn(
         'mb-8 text-center font-serif text-[28px] leading-tight font-normal text-zinc-50 transition-opacity duration-300 sm:text-[32px]',
-        text ? 'opacity-100' : 'opacity-0',
+        text ? 'enter-up opacity-100' : 'opacity-0',
       )}
     >
       {text ?? 'What do you want to know?'}

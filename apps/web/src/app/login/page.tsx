@@ -171,13 +171,18 @@ export default function LoginPage() {
         <ArrowLeft className="h-4 w-4" /> Back
       </Link>
       <div className="relative w-full max-w-sm">
-        <Link href="/" className="mb-8 flex items-center justify-center gap-2 text-zinc-50">
+        <Link
+          href="/"
+          className="enter-up mb-8 flex items-center justify-center gap-2 text-zinc-50"
+        >
           <LogoMark className="h-8 w-8" />
           <span className="text-lg font-semibold tracking-tight">KnowYourDocs</span>
         </Link>
-        <Suspense>
-          <LoginForm />
-        </Suspense>
+        <div className="enter-up" style={{ '--enter-delay': '120ms' } as React.CSSProperties}>
+          <Suspense>
+            <LoginForm />
+          </Suspense>
+        </div>
       </div>
     </main>
   );

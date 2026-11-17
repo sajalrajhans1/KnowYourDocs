@@ -70,7 +70,7 @@ export function Sidebar({
         transition: animate ? `width 200ms ${EASE}, translate 200ms ${EASE}` : 'none',
       }}
       className={cn(
-        'relative z-40 h-full shrink-0 overflow-hidden border-r border-line bg-sidebar motion-reduce:transition-none',
+        'enter-left relative z-40 h-full shrink-0 overflow-hidden border-r border-line bg-sidebar motion-reduce:transition-none',
         // Phones: a full-width panel that slides over the page instead of a rail.
         'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:!w-[260px]',
         !open && 'max-md:-translate-x-full',

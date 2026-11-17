@@ -55,7 +55,7 @@ export default function WelcomePage() {
         aria-hidden
         className="pointer-events-none absolute bottom-[-35%] left-1/2 h-[70%] w-[120%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgb(75_139_245/0.14),transparent)]"
       />
-      <div className="relative w-full max-w-md">
+      <div className="enter-up relative w-full max-w-md">
         <div className="mb-8 flex items-center justify-between">
           <LogoMark className="h-9 w-9" />
           <Progress step={step} />

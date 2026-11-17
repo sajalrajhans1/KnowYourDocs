@@ -114,7 +114,10 @@ function TopBar({ showLogo, onOpenSidebar }: { showLogo: boolean; onOpenSidebar:
         )}
       </div>
       {showAuthButtons && (
-        <div className="pointer-events-auto flex items-center gap-2">
+        <div
+          className="enter-fade pointer-events-auto flex items-center gap-2"
+          style={{ '--enter-delay': '200ms' } as React.CSSProperties}
+        >
           <Link
             href="/login"
             className="rounded-full px-4 py-2 text-sm font-medium text-zinc-100 transition-colors hover:bg-hover"

@@ -96,3 +96,59 @@ body {
     outline: none;
   }
 }
+
+/*
+ * Entrance on a fresh load / refresh. Elements opt in with `.enter-up`,
+ * `.enter-left` or `.enter-fade` (stagger via --enter-delay). Once the page has
+ * settled, <html data-entered> switches them off, so client-side navigation
+ * (e.g. "New chat") doesn't replay it. Only transform/opacity/filter animate,
+ * which the browser composites cheaply.
+ */
+@keyframes enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes enter-left {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes enter-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+html:not([data-entered]) .enter-up {
+  animation: enter-up 760ms cubic-bezier(0.16, 1, 0.3, 1) var(--enter-delay, 0ms) both;
+}
+html:not([data-entered]) .enter-left {
+  animation: enter-left 600ms cubic-bezier(0.16, 1, 0.3, 1) var(--enter-delay, 0ms) both;
+}
+html:not([data-entered]) .enter-fade {
+  animation: enter-fade 900ms ease-out var(--enter-delay, 0ms) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter-up,
+  .enter-left,
+  .enter-fade {
+    animation: none !important;
+  }
+}
