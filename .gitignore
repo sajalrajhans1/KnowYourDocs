@@ -1,0 +1,26 @@
+node_modules
+dist
+.next
+.turbo
+coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# env
+.env
+.env.*
+!.env.example
+
+# supabase cli
+supabase/.temp
+supabase/.branches
+
+# os / editors
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea
+
+# local tooling
+.claude/

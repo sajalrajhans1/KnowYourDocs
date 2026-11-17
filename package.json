@@ -1,0 +1,39 @@
+{
+  "name": "goodspeed-knowledge-base",
+  "private": true,
+  "description": "AI-powered knowledge base: documents + RAG chat. Turborepo monorepo (Next.js, NestJS, Supabase/pgvector).",
+  "packageManager": "pnpm@10.26.1",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "bootstrap": "node scripts/setup.mjs",
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "check": "turbo run lint typecheck test",
+    "clean": "turbo run clean && node -e \"require('fs').rmSync('node_modules',{recursive:true,force:true})\"",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,css}\"",
+    "db:login": "supabase login",
+    "db:link": "supabase link",
+    "db:push": "supabase db push --linked",
+    "db:new": "supabase migration new"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "supabase": "^2.40.0",
+    "turbo": "^2.11.11",
+    "typescript": "5.9.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "supabase",
+      "@nestjs/core",
+      "esbuild",
+      "sharp",
+      "unrs-resolver"
+    ]
+  }
+}

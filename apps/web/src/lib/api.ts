@@ -1,0 +1,118 @@
+import {
+  type ChatRequest,
+  type ChatStreamEvent,
+  type ConversationDetail,
+  type ConversationSummary,
+  type CreateDocumentInput,
+  type DocumentDetail,
+  type DocumentSummary,
+  isApiErrorBody,
+  type UpdateDocumentInput,
+  type UsageSummary,
+} from '@kb/shared';
+import { env } from './env';
+import { getSupabase } from './supabase/client';
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function authHeaders(): Promise<Record<string, string>> {
+  const { data } = await getSupabase().auth.getSession();
+  const token = data.session?.access_token;
+  if (!token)
+    throw new ApiError(401, 'unauthenticated', 'Your session has expired. Sign in again.');
+  return { Authorization: `Bearer ${token}` };
+}
+
+async function request(path: string, init: RequestInit = {}): Promise<Response> {
+  let res: Response;
+  try {
+    res = await fetch(`${env.apiUrl}${path}`, {
+      ...init,
+      headers: {
+        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(await authHeaders()),
+        ...init.headers,
+      },
+    });
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    throw new ApiError(0, 'network_error', 'Cannot reach the API. Is it running?');
+  }
+  if (!res.ok) {
+    const body: unknown = await res.json().catch(() => null);
+    if (isApiErrorBody(body)) throw new ApiError(res.status, body.error.code, body.error.message);
+    throw new ApiError(res.status, 'http_error', `Request failed (${res.status})`);
+  }
+  return res;
+}
+
+async function json<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await request(path, init);
+  return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+/** Typed client for the NestJS API. Contracts come from @kb/shared. */
+export const api = {
+  documents: {
+    list: (params: { q?: string; tag?: string } = {}) => {
+      const qs = new URLSearchParams(
+        Object.entries(params).filter(([, v]) => v) as [string, string][],
+      );
+      return json<DocumentSummary[]>(`/documents${qs.size ? `?${qs}` : ''}`);
+    },
+    get: (id: string) => json<DocumentDetail>(`/documents/${id}`),
+    create: (body: CreateDocumentInput) =>
+      json<DocumentDetail>('/documents', { method: 'POST', body: JSON.stringify(body) }),
+    update: (id: string, body: UpdateDocumentInput) =>
+      json<DocumentDetail>(`/documents/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    remove: (id: string) => json<void>(`/documents/${id}`, { method: 'DELETE' }),
+    reindex: (id: string) =>
+      json<{ queued: number }>(`/documents/${id}/reindex`, { method: 'POST' }),
+  },
+  conversations: {
+    list: () => json<ConversationSummary[]>('/conversations'),
+    get: (id: string) => json<ConversationDetail>(`/conversations/${id}`),
+    rename: (id: string, title: string) =>
+      json<ConversationSummary>(`/conversations/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ title }),
+      }),
+    remove: (id: string) => json<void>(`/conversations/${id}`, { method: 'DELETE' }),
+  },
+  usage: (days = 30) => json<UsageSummary>(`/usage?days=${days}`),
+
+  /** POSTs a chat turn and yields Server-Sent Events as they arrive. */
+  async *chat(body: ChatRequest, signal?: AbortSignal): AsyncGenerator<ChatStreamEvent> {
+    const res = await request('/chat', { method: 'POST', body: JSON.stringify(body), signal });
+    if (!res.body) throw new ApiError(0, 'no_stream', 'Streaming is not supported by this browser');
+
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      // SSE frames are separated by a blank line.
+      let boundary: number;
+      while ((boundary = buffer.indexOf('\n\n')) !== -1) {
+        const frame = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        const data = frame
+          .split('\n')
+          .filter((line) => line.startsWith('data:'))
+          .map((line) => line.slice(5).trimStart())
+          .join('\n');
+        if (data) yield JSON.parse(data) as ChatStreamEvent;
+      }
+    }
+  },
+};
