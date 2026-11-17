@@ -83,11 +83,16 @@ body {
   }
 }
 
-/* One focus style everywhere: visible for keyboard users, none for mouse clicks. */
-:focus-visible {
-  outline: 2px solid rgb(75 139 245 / 0.7);
-  outline-offset: 2px;
-}
-:focus:not(:focus-visible) {
-  outline: none;
+/*
+ * One focus style everywhere: visible for keyboard users, none for mouse clicks.
+ * In the base layer so utilities like `outline-none` can still override it.
+ */
+@layer base {
+  :focus-visible {
+    outline: 2px solid rgb(75 139 245 / 0.7);
+    outline-offset: 2px;
+  }
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
 }

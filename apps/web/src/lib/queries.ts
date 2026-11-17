@@ -17,7 +17,6 @@ export const keys = {
   conversations: ['conversations'] as const,
   conversation: (id: string) => ['conversations', id] as const,
   usage: (days: number) => ['usage', days] as const,
-  models: ['models'] as const,
 };
 
 const isIndexing = (status?: string) => status === 'pending' || status === 'processing';
@@ -123,9 +122,4 @@ export function useUsage(days: number) {
     queryFn: () => api.usage(days),
     enabled: hasSession,
   });
-}
-
-/** Public: the model picker renders before anyone signs in. */
-export function useModels() {
-  return useQuery({ queryKey: keys.models, queryFn: api.models, staleTime: 10 * 60_000 });
 }

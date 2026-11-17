@@ -4,13 +4,13 @@ import { FileText, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef } from 'react';
+import { CHAT_LIMITS } from '@kb/shared';
+import { PromptInput } from '@/components/ui/ai-chat-input';
 import { ErrorNote, Spinner } from '@/components/ui/primitives';
 import { useChat } from '@/hooks/use-chat';
 import { useAuth } from '@/lib/auth';
 import { useConversation, useDocument, useDocuments } from '@/lib/queries';
-import { Composer } from './composer';
 import { MessageBubble } from './message-bubble';
-import { ModelPicker, useSelectedModel } from './model-picker';
 
 export function ChatScreen(props: { conversationId?: string }) {
   return (
@@ -25,7 +25,6 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
   const pathname = usePathname();
   const scopedDocId = useSearchParams().get('doc') ?? undefined;
   const { data: scopedDoc } = useDocument(scopedDocId);
-  const { modelId, models, select } = useSelectedModel();
 
   const conversation = useConversation(conversationId);
   const chat = useChat(conversationId, conversation.data?.messages);
@@ -58,40 +57,35 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
   }
 
   const send = (text: string) =>
-    void chat.send(text, { documentIds: scopedDocId ? [scopedDocId] : undefined, model: modelId });
+    void chat.send(text, { documentIds: scopedDocId ? [scopedDocId] : undefined });
 
-  const composer = (
-    <div className="space-y-1.5">
-      {scopedDocId && (
-        <div className="flex items-center gap-2 px-3 text-xs text-zinc-400">
-          <FileText className="h-3.5 w-3.5" />
-          Only searching
-          <Link
-            href={`/documents/${scopedDocId}`}
-            className="font-medium text-zinc-200 hover:underline"
-          >
-            {scopedDoc?.title ?? 'this document'}
-          </Link>
-          <button
-            onClick={() => router.replace(pathname)}
-            className="rounded p-0.5 hover:bg-hover"
-            aria-label="Search all documents"
-          >
-            <X className="h-3 w-3" />
-          </button>
-        </div>
-      )}
-      <Composer
-        onSend={send}
-        onStop={chat.stop}
-        isStreaming={chat.isStreaming}
-        autoFocus
-        placeholder={
-          scopedDoc ? `Ask about “${scopedDoc.title}”` : 'Ask anything about your documents'
-        }
-      />
-      <ModelPicker modelId={modelId} models={models} onSelect={select} />
-    </div>
+  const placeholder = scopedDoc
+    ? `Ask about “${scopedDoc.title}”`
+    : 'Ask anything about your documents';
+
+  // Bottom-left of the open input: the document scope if there is one, else shortcuts.
+  const hint = scopedDocId ? (
+    <span className="flex min-w-0 items-center gap-1.5 text-zinc-400">
+      <FileText className="h-3.5 w-3.5 shrink-0" />
+      <span className="shrink-0">Only searching</span>
+      <Link
+        href={`/documents/${scopedDocId}`}
+        className="truncate font-medium text-zinc-200 hover:underline"
+      >
+        {scopedDoc?.title ?? 'this document'}
+      </Link>
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => router.replace(pathname)}
+        className="shrink-0 rounded p-0.5 hover:bg-hover"
+        aria-label="Search all documents"
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </span>
+  ) : (
+    <span>Enter to send · Shift + Enter for a new line</span>
   );
 
   if (chat.messages.length === 0) {
@@ -102,7 +96,16 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
           <h1 className="mb-8 text-center font-serif text-[28px] leading-tight font-normal text-zinc-50 sm:text-[32px]">
             What do you want to know?
           </h1>
-          {composer}
+          <div className="flex justify-center">
+            <PromptInput
+              onSubmit={send}
+              onStop={chat.stop}
+              isStreaming={chat.isStreaming}
+              placeholder={placeholder}
+              hint={hint}
+              maxLength={CHAT_LIMITS.messageMax}
+            />
+          </div>
           <DocumentsHint />
         </div>
       </div>
@@ -120,8 +123,17 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
         </div>
       </div>
       <div className="mx-auto w-full max-w-3xl px-4 pb-3 sm:px-6">
-        {composer}
-        <p className="pb-1 text-center text-[11px] text-zinc-500">
+        <PromptInput
+          onSubmit={send}
+          onStop={chat.stop}
+          isStreaming={chat.isStreaming}
+          placeholder={placeholder}
+          hint={hint}
+          maxLength={CHAT_LIMITS.messageMax}
+          collapsedWidth={768}
+          expandedWidth={768}
+        />
+        <p className="pt-2 pb-1 text-center text-[11px] text-zinc-500">
           Answers come from your documents and can still be wrong. Check the sources.
         </p>
       </div>
