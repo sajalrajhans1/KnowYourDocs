@@ -71,12 +71,20 @@ function formatQuestion(question: string, context: ContextChunk[], library: stri
   return `<library>\n${titles}\n</library>\n\n<sources>\n${sources}\n</sources>\n\nMessage: ${question}`;
 }
 
-/** Keeps the most recent turns that fit the budget, never starting on an assistant turn. */
+/**
+ * Keeps the most recent turns that fit the budget, never starting on an
+ * assistant turn. Questions that never got an answer (the user left before
+ * any text streamed) are dropped, so roles always alternate: some providers
+ * reject two user turns in a row.
+ */
 function trimHistory(history: ChatMessage[], maxMessages: number, maxChars: number): ChatMessage[] {
+  const answered = history.filter(
+    (m, i) => m.role !== 'user' || history[i + 1]?.role === 'assistant',
+  );
   const kept: ChatMessage[] = [];
   let used = 0;
-  for (let i = history.length - 1; i >= 0 && kept.length < maxMessages; i--) {
-    const message = history[i]!;
+  for (let i = answered.length - 1; i >= 0 && kept.length < maxMessages; i--) {
+    const message = answered[i]!;
     if (used + message.content.length > maxChars) break;
     used += message.content.length;
     kept.unshift(message);

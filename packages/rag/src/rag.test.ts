@@ -97,6 +97,20 @@ describe('buildRagMessages', () => {
     expect(messages[1]!.content).toMatch(/Message: When is launch\?$/);
   });
 
+  it('drops unanswered questions from history so roles alternate', () => {
+    const messages = buildRagMessages({
+      question: 'third',
+      context: [],
+      history: [
+        { role: 'user', content: 'first' },
+        { role: 'assistant', content: 'answer one' },
+        { role: 'user', content: 'second, never answered' },
+      ],
+    });
+    expect(messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
+    expect(messages.some((m) => m.content.includes('never answered'))).toBe(false);
+  });
+
   it('lists the library titles so the model can suggest questions', () => {
     const [, user] = buildRagMessages({
       question: 'hi',

@@ -39,32 +39,60 @@ export function useChat(
   const [activeId, setActiveId] = useState(conversationId);
   const [isStreaming, setStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const streamingRef = useRef(false);
+  /**
+   * Bumped whenever this view stops owning the in-flight answer (another chat
+   * opened, the page left). The request keeps running so the server still saves
+   * the full answer, but its updates no longer touch this view.
+   */
+  const generation = useRef(0);
 
-  // Switching conversations: load its history and cancel any in-flight answer.
+  // Switching conversations: show its history and let any in-flight answer
+  // finish in the background (it is saved server-side and shows up on return).
   useEffect(() => {
-    abortRef.current?.abort();
+    generation.current++;
+    streamingRef.current = false;
+    setStreaming(false);
     setActiveId(conversationId);
     setMessages(initialMessages ?? []);
-  }, [conversationId, initialMessages]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on a conversation switch
+  }, [conversationId]);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  // Fresh history from the server (first load, or after returning to the chat).
+  // Never while an answer is streaming: that would wipe the answer in progress.
+  useEffect(() => {
+    if (initialMessages && !streamingRef.current) setMessages(initialMessages);
+  }, [initialMessages]);
 
-  const patch = (id: string, update: (m: UiMessage) => UiMessage) =>
-    setMessages((list) => list.map((m) => (m.id === id ? update(m) : m)));
+  // Leaving the page detaches the answer instead of cancelling it.
+  useEffect(
+    () => () => {
+      generation.current++;
+    },
+    [],
+  );
 
   const send = useCallback(
     async (text: string, options: { documentIds?: string[]; model?: string } = {}) => {
       const content = text.trim();
-      if (!content || isStreaming) return;
+      if (!content || streamingRef.current) return;
+
+      const gen = generation.current;
+      const owned = () => generation.current === gen;
+      const patch = (id: string, update: (m: UiMessage) => UiMessage) => {
+        if (owned()) setMessages((list) => list.map((m) => (m.id === id ? update(m) : m)));
+      };
 
       const user = draft('user', content);
       const assistant = { ...draft('assistant', ''), pending: true };
       setMessages((list) => [...list, user, assistant]);
+      streamingRef.current = true;
       setStreaming(true);
 
       const controller = new AbortController();
       abortRef.current = controller;
       let assistantId = assistant.id;
+      let streamConversationId = activeId;
 
       // Visitors without a session have no documents, so there is nothing to
       // search: answer locally instead of creating an account or asking them to.
@@ -88,9 +116,10 @@ export function useChat(
         )) {
           switch (event.type) {
             case 'meta':
+              streamConversationId = event.conversationId;
               patch(user.id, (m) => ({ ...m, id: event.userMessageId }));
               patch(assistantId, (m) => ({ ...m, sources: event.sources }));
-              if (!activeId) {
+              if (!activeId && owned()) {
                 setActiveId(event.conversationId);
                 // Update the URL without remounting the page mid-stream. Keep the
                 // query string so a document scope (?doc=) survives.
@@ -100,7 +129,8 @@ export function useChat(
                   `/chat/${event.conversationId}${window.location.search}`,
                 );
               }
-              void qc.invalidateQueries({ queryKey: keys.conversations });
+              // The sidebar list only; the open chat's history is refreshed when the answer ends.
+              void qc.invalidateQueries({ queryKey: keys.conversations, exact: true });
               break;
             case 'delta':
               patch(assistantId, (m) => ({ ...m, content: m.content + event.text }));
@@ -128,22 +158,35 @@ export function useChat(
         }));
         // A request rejected before streaming never stored the user message: drop the
         // optimistic copy so the transcript matches the server.
-        if (!aborted && error instanceof ApiError) {
+        if (!aborted && error instanceof ApiError && owned()) {
           setMessages((list) => list.filter((m) => m.id !== user.id));
         }
       } finally {
         patch(assistantId, (m) => ({ ...m, pending: false }));
-        setStreaming(false);
-        abortRef.current = null;
+        if (owned()) {
+          streamingRef.current = false;
+          setStreaming(false);
+        }
+        if (abortRef.current === controller) abortRef.current = null;
+        // Whoever opens this chat next (this view, or a later visit) loads the saved answer.
+        if (streamConversationId) {
+          void qc.invalidateQueries({
+            queryKey: keys.conversation(streamConversationId),
+            exact: true,
+          });
+        }
       }
     },
-    [activeId, isStreaming, qc],
+    [activeId, qc],
   );
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
   const reset = useCallback(() => {
     abortRef.current?.abort();
+    generation.current++;
+    streamingRef.current = false;
+    setStreaming(false);
     setActiveId(undefined);
     setMessages([]);
   }, []);
