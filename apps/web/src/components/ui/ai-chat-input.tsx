@@ -29,6 +29,12 @@ export interface PromptInputProps {
   className?: string;
   /** Bottom-left of the open card: controls such as the model picker, or a short hint. */
   hint?: React.ReactNode;
+  /**
+   * Always-visible control at the left (e.g. an attach "+"). Anchored to the
+   * bottom-left corner, which sits at the pill's vertical centre when collapsed
+   * and stays put while the card grows open.
+   */
+  leading?: React.ReactNode;
   collapsedWidth?: number;
   expandedWidth?: number;
   maxLength?: number;
@@ -45,6 +51,7 @@ export function PromptInput({
   placeholder = 'Ask anything',
   className,
   hint,
+  leading,
   collapsedWidth = 560,
   expandedWidth = 720,
   maxLength,
@@ -224,7 +231,8 @@ export function PromptInput({
           aria-label={placeholder}
           style={{ transition: typing ? 'none' : `all 0.4s ${SPRING}` }}
           className={cn(
-            'absolute inset-x-0 top-0 z-[1] h-[50px] cursor-text pr-14 pl-5 text-left text-[15px] text-zinc-500 outline-none',
+            'absolute inset-x-0 top-0 z-[1] h-[50px] cursor-text pr-14 text-left text-[15px] text-zinc-500 outline-none',
+            leading ? 'pl-12' : 'pl-5',
             expanded
               ? 'pointer-events-none translate-y-1 scale-105 opacity-0'
               : 'translate-y-0 scale-100 opacity-100',
@@ -236,7 +244,8 @@ export function PromptInput({
         {/* Bottom-left hint row, visible when open */}
         <div
           className={cn(
-            'absolute right-14 bottom-2.5 left-5 z-[3] flex h-8 items-center text-xs text-zinc-500 transition-all duration-300',
+            'absolute right-14 bottom-2.5 z-[3] flex h-8 items-center text-xs text-zinc-500 transition-all duration-300',
+            leading ? 'left-12' : 'left-5',
             expanded
               ? 'translate-y-0 opacity-100 blur-0'
               : 'pointer-events-none translate-y-2 opacity-0 blur-sm',
@@ -245,6 +254,10 @@ export function PromptInput({
         >
           {hint}
         </div>
+
+        {leading && (
+          <div className="absolute bottom-2.5 left-2.5 z-[10] flex h-8 items-center">{leading}</div>
+        )}
 
         {/* Send / stop */}
         <button

@@ -83,12 +83,9 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
     ? `Ask about “${scopedDoc.title}”`
     : 'Ask anything about your documents';
 
-  // Bottom-left of the open input: attach a file, the model picker, and the
-  // document scope if any.
-  const scopedIndexing =
-    scopedDoc?.ingestionStatus === 'pending' || scopedDoc?.ingestionStatus === 'processing';
-  const hint = (
-    <div className="flex min-w-0 items-center gap-1">
+  // Always-visible "+" at the left of the input: upload a file to ask about.
+  const attach = (
+    <>
       <input {...fileUpload.input} />
       <button
         type="button"
@@ -105,6 +102,15 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
           <Plus className="h-4 w-4" />
         )}
       </button>
+    </>
+  );
+
+  // Bottom-left of the open input: attach a file, the model picker, and the
+  // document scope if any.
+  const scopedIndexing =
+    scopedDoc?.ingestionStatus === 'pending' || scopedDoc?.ingestionStatus === 'processing';
+  const hint = (
+    <div className="flex min-w-0 items-center gap-1">
       <ModelPicker modelId={modelId} models={models} onSelect={select} />
       {scopedDocId && (
         <span className="flex min-w-0 items-center gap-1.5 border-l border-line pl-2.5 text-zinc-400">
@@ -149,6 +155,7 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
               isStreaming={chat.isStreaming}
               placeholder={placeholder}
               hint={hint}
+              leading={attach}
               maxLength={CHAT_LIMITS.messageMax}
             />
           </div>
@@ -175,6 +182,7 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
           isStreaming={chat.isStreaming}
           placeholder={placeholder}
           hint={hint}
+          leading={attach}
           maxLength={CHAT_LIMITS.messageMax}
           collapsedWidth={768}
           expandedWidth={768}
