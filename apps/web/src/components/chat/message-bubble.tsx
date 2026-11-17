@@ -13,8 +13,21 @@ const CITE_RE = /\[(\d{1,2})\](?!\()/g;
 /** Turns "[2]" markers into links the markdown renderer can intercept. */
 function linkCitations(text: string, sources: Citation[]): string {
   const valid = new Set(sources.map((s) => s.index));
-  return text.replace(CITE_RE, (match, n: string) =>
+  return placePunctuationBeforeCitations(text).replace(CITE_RE, (match, n: string) =>
     valid.has(Number(n)) ? `[${n}](#cite-${n})` : match,
+  );
+}
+
+/**
+ * "the dashboard [1][3]." -> "the dashboard. [1][3]": footnote style. Otherwise
+ * the line can break between the last chip and the full stop, stranding it.
+ */
+const CITATION_GROUP_THEN_PUNCT = /((?:[ \t]*\[\d{1,2}\])+)([.,;:!?])(?=[ \t\n]|$)/g;
+
+export function placePunctuationBeforeCitations(text: string): string {
+  return text.replace(
+    CITATION_GROUP_THEN_PUNCT,
+    (_, group: string, punct: string) => `${punct} ${group.trim()}`,
   );
 }
 

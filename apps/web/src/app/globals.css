@@ -57,9 +57,9 @@ body {
   scrollbar-color: #484742 transparent;
 }
 
-/* Assistant answers read in a serif, interface chrome stays sans. */
+/* Assistant answers: the interface sans-serif, sized and spaced for reading. */
 .prose-answer {
-  @apply font-serif text-[15.5px] leading-[1.7] text-zinc-100;
+  @apply font-sans text-[15px] leading-[1.75] tracking-[-0.003em] text-zinc-100;
 }
 
 @keyframes fade-up {
