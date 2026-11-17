@@ -49,6 +49,16 @@ pnpm bootstrap          # installs deps, creates .env, builds shared packages
 | `pnpm check`                                 | Lint, typecheck and test together, as a pre-push gate                    |
 | `pnpm db:push`                               | Applies new migrations to the linked Supabase project                    |
 
+### Deploying
+
+| Part             | Where                       | How                                                                                                                                                                                       |
+| ---------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web (`apps/web`) | **Vercel**                  | Import the repo and set **Root Directory** to `apps/web`; `apps/web/vercel.json` builds via Turbo. Env: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL=https://<api-host>/api` |
+| API (`apps/api`) | **Render** (or Railway/Fly) | New → Blueprint, pick this repo; `render.yaml` defines build, start, health check and env vars. Set `WEB_ORIGIN` to the Vercel URL                                                        |
+| Database         | **Supabase**                | `pnpm db:push`, then add the Vercel URL to Auth → URL Configuration (Site URL + redirect URLs)                                                                                            |
+
+The API deliberately doesn't run on serverless functions: ingestion keeps working _after_ the HTTP response returns, and chat holds a streaming connection open. Both need a long-lived process (or, at scale, a durable queue; see "What I'd improve").
+
 ---
 
 ## Architecture
@@ -214,7 +224,7 @@ Things worth knowing:
 
 - **Chat and embeddings are configured separately**, because the best provider for each often differs (Groq chat + local Ollama embeddings is a fully free combination). When both use the same provider, one key is enough.
 - **Any other OpenAI-compatible server** (vLLM, LM Studio, LiteLLM, a corporate gateway…) works with `AI_*_PROVIDER=custom` plus `AI_*_BASE_URL`. Any preset value can be overridden (`AI_*_BASE_URL`, `AI_EMBEDDING_SEND_DIMENSIONS`, `AI_EMBEDDING_BATCH_SIZE`, `AI_*_HEADERS`…).
-- **Overloaded providers degrade gracefully.** `AI_CHAT_FALLBACK_MODELS` wraps the chat model in a `FallbackChatModel` (same interface, so the app doesn't know). If the primary is rate limited, overloaded or times out *before any text has streamed*, the next model answers. It never switches mid-answer, and never on errors another model can't fix (bad key, bad request). Each answer records the model that actually produced it. Timeouts default to 30 s with 2 retries per model, so a dead endpoint fails in seconds, not minutes. (Found the hard way: on Gemini's free tier the larger flash models were holding requests for 60 s and then returning 503.)
+- **Overloaded providers degrade gracefully.** `AI_CHAT_FALLBACK_MODELS` wraps the chat model in a `FallbackChatModel` (same interface, so the app doesn't know). If the primary is rate limited, overloaded or times out _before any text has streamed_, the next model answers. It never switches mid-answer, and never on errors another model can't fix (bad key, bad request). Each answer records the model that actually produced it. Timeouts default to 30 s with 2 retries per model, so a dead endpoint fails in seconds, not minutes. (Found the hard way: on Gemini's free tier the larger flash models were holding requests for 60 s and then returning 503.)
 - **Thinking models are tunable.** `AI_CHAT_REASONING_EFFORT` (`none`…`high`) maps to the standard `reasoning_effort` field and is only sent when set. With Gemini 3.x, `low` cut a short answer from ~19 s to ~2 s in testing; raise it for harder questions.
 - **Vectors always fit the column.** If a Matryoshka model ignores `dimensions` and returns longer vectors, they're truncated and re-normalised. If a model returns _fewer_ dimensions than configured, startup-time config can't know that, so the first embedding call fails with an explicit message.
 - **Changing the embedding model invalidates stored vectors**, because vectors from different models aren't comparable. Every chunk records the model that produced it (`documents.embedding_model`), and `POST /api/documents/reindex` re-embeds whatever is out of date. A different dimension size also needs a migration to change `vector(768)`.

@@ -33,3 +33,10 @@ describe('validateEnv passthrough', () => {
     expect(env.AI_CHAT_PROVIDER).toBe('gemini');
   });
 });
+
+describe('validateEnv port', () => {
+  it('falls back to PORT (set by hosting platforms)', () => {
+    expect(validateEnv({ ...valid, PORT: '10000' }).API_PORT).toBe(10000);
+    expect(validateEnv({ ...valid, PORT: '10000', API_PORT: '4001' }).API_PORT).toBe(4001);
+  });
+});

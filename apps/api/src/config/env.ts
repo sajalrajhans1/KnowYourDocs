@@ -24,7 +24,8 @@ const envSchema = z.object({
 export type AppEnv = z.output<typeof envSchema>;
 
 export function validateEnv(raw: Record<string, unknown>): AppEnv {
-  const result = envSchema.safeParse(raw);
+  // Hosts like Render/Railway/Fly assign the port via PORT.
+  const result = envSchema.safeParse({ ...raw, API_PORT: raw.API_PORT ?? raw.PORT });
   if (!result.success) {
     const problems = result.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`);
     throw new Error(
