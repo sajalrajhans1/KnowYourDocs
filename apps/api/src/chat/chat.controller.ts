@@ -69,7 +69,7 @@ export class ChatController {
       for await (const event of this.chat.stream(auth, turn, abort.signal)) send(event);
     } catch (error) {
       const { body: errorBody } = isAiError(error)
-        ? aiErrorResponse(error)
+        ? aiErrorResponse(error, turn.keySource)
         : { body: { error: { code: 'internal_error', message: 'Something went wrong' } } };
       send({ type: 'error', ...errorBody.error });
     } finally {

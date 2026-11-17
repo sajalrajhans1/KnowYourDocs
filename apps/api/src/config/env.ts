@@ -19,6 +19,17 @@ const envSchema = z.object({
   RAG_MATCH_COUNT: z.coerce.number().int().min(1).max(20).default(6),
   RAG_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0),
   INGESTION_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(2),
+
+  // Bring your own key: secret used to encrypt users' API keys at rest. Optional;
+  // without it, users simply can't add keys and everyone uses the shared key.
+  AI_KEY_ENCRYPTION_SECRET: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? v : undefined))
+    .pipe(z.string().min(32, 'AI_KEY_ENCRYPTION_SECRET must be at least 32 characters').optional()),
+  // Answers per user per day on the shared (operator's) key; 0 = unlimited.
+  SHARED_DAILY_ANSWER_LIMIT: z.coerce.number().int().min(0).default(30),
 });
 
 export type AppEnv = z.output<typeof envSchema>;

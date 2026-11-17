@@ -31,6 +31,12 @@ services:
         value: gemini-3.1-flash-lite,gemini-flash-lite-latest
       - key: AI_CHAT_API_KEY
         sync: false
+      # Encrypts users' own API keys at rest. Render generates a random value
+      # for new Blueprints; for an existing service add it in the dashboard.
+      - key: AI_KEY_ENCRYPTION_SECRET
+        generateValue: true
+      - key: SHARED_DAILY_ANSWER_LIMIT
+        value: "30"
       - key: AI_EMBEDDING_PROVIDER
         value: gemini
       - key: AI_EMBEDDING_MODEL

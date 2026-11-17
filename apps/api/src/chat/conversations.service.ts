@@ -56,6 +56,8 @@ export interface NewMessage {
   model?: string | null;
   promptTokens?: number | null;
   completionTokens?: number | null;
+  /** Assistant answers: which key produced them (counts toward the daily limit). */
+  keySource?: 'shared' | 'own';
 }
 
 /** Persistence for conversations and messages (all queries run as the user). */
@@ -154,6 +156,7 @@ export class ConversationsService {
           model: message.model ?? null,
           prompt_tokens: message.promptTokens ?? null,
           completion_tokens: message.completionTokens ?? null,
+          key_source: message.keySource ?? 'shared',
         })
         .select(MESSAGE_COLUMNS)
         .single(),

@@ -60,7 +60,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
   }
 }
 
-export function aiErrorResponse(error: AiError): { status: number; body: ApiErrorBody } {
+export function aiErrorResponse(
+  error: AiError,
+  keySource: 'shared' | 'own' = 'shared',
+): { status: number; body: ApiErrorBody } {
+  if (keySource === 'own') {
+    const own: Partial<Record<AiError['kind'], string>> = {
+      auth: 'Your API key was rejected by the provider. Update it in Settings.',
+      rate_limit: 'Your API key hit the provider’s rate limit. Try again shortly.',
+      invalid_request: 'The provider rejected the request. Check the model in Settings.',
+    };
+    const message = own[error.kind];
+    if (message) return { status: 502, body: { error: { code: `ai_${error.kind}`, message } } };
+  }
   const map: Record<AiError['kind'], [number, string]> = {
     config: [500, 'The AI provider is misconfigured on the server.'],
     auth: [502, 'The AI provider rejected our credentials.'],

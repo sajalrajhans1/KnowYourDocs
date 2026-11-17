@@ -1,4 +1,6 @@
 import {
+  type AiSettingsResponse,
+  type SaveAiSettingsInput,
   type ChatRequest,
   type ChatStreamEvent,
   type ConversationDetail,
@@ -112,6 +114,13 @@ export const api = {
     remove: (id: string) => json<void>(`/conversations/${id}`, { method: 'DELETE' }),
   },
   usage: (days = 30) => json<UsageSummary>(`/usage?days=${days}`),
+
+  aiSettings: {
+    get: () => json<AiSettingsResponse>('/ai-settings'),
+    save: (body: SaveAiSettingsInput) =>
+      json<AiSettingsResponse>('/ai-settings', { method: 'PUT', body: JSON.stringify(body) }),
+    remove: () => json<AiSettingsResponse>('/ai-settings', { method: 'DELETE' }),
+  },
 
   /** POSTs a chat turn and yields Server-Sent Events as they arrive. */
   async *chat(body: ChatRequest, signal?: AbortSignal): AsyncGenerator<ChatStreamEvent> {

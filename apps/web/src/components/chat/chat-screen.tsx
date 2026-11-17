@@ -1,6 +1,6 @@
 'use client';
 
-import { FileText, Loader2, Plus, X } from 'lucide-react';
+import { FileText, KeyRound, Loader2, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -13,7 +13,7 @@ import { useFileUpload } from '@/hooks/use-file-upload';
 import { useAuth } from '@/lib/auth';
 import { pickGreeting } from '@/lib/greeting';
 import { firstName } from '@/lib/profile';
-import { useConversation, useDocument, useDocuments } from '@/lib/queries';
+import { useAiSettings, useConversation, useDocument, useDocuments } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { MessageBubble } from './message-bubble';
 import { ModelPicker, useSelectedModel } from './model-picker';
@@ -35,6 +35,8 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
   const suggested = searchParams.get('q') ?? '';
   const { data: scopedDoc } = useDocument(scopedDocId);
   const { modelId, models, select } = useSelectedModel();
+  const { data: aiSettings } = useAiSettings();
+  const ownKey = aiSettings?.own;
   // "+" in the input: upload a file, then scope this chat to it.
   const fileUpload = useFileUpload({
     onUploaded: (doc) => router.replace(`${pathname}?doc=${doc.id}`),
@@ -111,7 +113,18 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
     scopedDoc?.ingestionStatus === 'pending' || scopedDoc?.ingestionStatus === 'processing';
   const hint = (
     <div className="flex min-w-0 items-center gap-1">
-      <ModelPicker modelId={modelId} models={models} onSelect={select} />
+      {ownKey ? (
+        <Link
+          href="/settings"
+          title="Answering with your own API key"
+          className="flex h-8 min-w-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-zinc-400 transition-colors hover:bg-hover hover:text-zinc-100"
+        >
+          <KeyRound className="h-3.5 w-3.5 shrink-0 text-accent" />
+          <span className="truncate">Your key · {ownKey.model}</span>
+        </Link>
+      ) : (
+        <ModelPicker modelId={modelId} models={models} onSelect={select} />
+      )}
       {scopedDocId && (
         <span className="flex min-w-0 items-center gap-1.5 border-l border-line pl-2.5 text-zinc-400">
           <FileText className="h-3.5 w-3.5 shrink-0" />

@@ -6,6 +6,7 @@ import {
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  Settings,
   SquarePen,
   Trash2,
 } from 'lucide-react';
@@ -229,6 +230,13 @@ function ProfileButton({ open }: { open: boolean }) {
             {name && <p className="truncate text-sm font-medium text-zinc-50">{name}</p>}
             <p className="truncate text-xs text-zinc-400">{user?.email}</p>
           </div>
+          <Link
+            href="/settings"
+            onClick={() => setMenu(false)}
+            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-zinc-100 hover:bg-hover"
+          >
+            <Settings className="h-4 w-4" /> Settings
+          </Link>
           <Link
             href="/usage"
             onClick={() => setMenu(false)}

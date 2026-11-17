@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AiModule } from './ai/ai.module';
+import { AiSettingsModule } from './ai-settings/ai-settings.module';
 import { AuthGuard } from './auth/auth';
 import { UserThrottlerGuard } from './auth/user-throttler.guard';
 import { ChatModule } from './chat/chat.module';
@@ -20,6 +21,7 @@ import { UsageController } from './usage/usage.controller';
     AiModule,
     DocumentsModule,
     ChatModule,
+    AiSettingsModule,
   ],
   controllers: [HealthController, UsageController],
   providers: [

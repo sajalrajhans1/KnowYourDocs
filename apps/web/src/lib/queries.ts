@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  type AiSettingsResponse,
+  type SaveAiSettingsInput,
   type DocumentDetail,
   type CreateDocumentInput,
   type UpdateDocumentInput,
@@ -18,6 +20,7 @@ export const keys = {
   conversation: (id: string) => ['conversations', id] as const,
   usage: (days: number) => ['usage', days] as const,
   models: ['models'] as const,
+  aiSettings: ['ai-settings'] as const,
 };
 
 const isIndexing = (status?: string) => status === 'pending' || status === 'processing';
@@ -140,4 +143,26 @@ export function useUsage(days: number) {
 /** Public: the model picker renders before anyone signs in. */
 export function useModels() {
   return useQuery({ queryKey: keys.models, queryFn: api.models, staleTime: 10 * 60_000 });
+}
+
+/** The user's AI key settings and today's shared-key usage. */
+export function useAiSettings() {
+  const { hasSession } = useAuth();
+  return useQuery({ queryKey: keys.aiSettings, queryFn: api.aiSettings.get, enabled: hasSession });
+}
+
+export function useSaveAiSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SaveAiSettingsInput) => api.aiSettings.save(body),
+    onSuccess: (data) => qc.setQueryData<AiSettingsResponse>(keys.aiSettings, data),
+  });
+}
+
+export function useRemoveAiSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.aiSettings.remove(),
+    onSuccess: (data) => qc.setQueryData<AiSettingsResponse>(keys.aiSettings, data),
+  });
 }

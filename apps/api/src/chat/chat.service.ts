@@ -9,7 +9,7 @@ import {
   type ConversationSummary,
 } from '@kb/shared';
 import { type AuthContext } from '../auth/auth';
-import { ChatModelRegistry } from '../ai/chat-model-registry';
+import { AiSettingsService, type KeySource } from '../ai-settings/ai-settings.service';
 import { ConversationsService } from './conversations.service';
 import { RetrievalService, toCitations } from './retrieval.service';
 
@@ -24,6 +24,8 @@ export interface PreparedTurn {
   prompt: ChatMessage[];
   /** The model the user picked (or the default), resolved against the allow-list. */
   model: ChatModel;
+  /** Whose key answers this turn: the shared one (daily-limited) or the user's own. */
+  keySource: KeySource;
 }
 
 @Injectable()
@@ -31,7 +33,7 @@ export class ChatService {
   private readonly logger = new Logger(ChatService.name);
 
   constructor(
-    private readonly models: ChatModelRegistry,
+    private readonly aiSettings: AiSettingsService,
     private readonly retrieval: RetrievalService,
     private readonly conversations: ConversationsService,
   ) {}
@@ -47,7 +49,7 @@ export class ChatService {
     signal: AbortSignal,
   ): Promise<PreparedTurn> {
     // Reject an unknown model before doing any work.
-    const model = this.models.resolve(request.model);
+    const { model, keySource } = await this.aiSettings.resolveChatModel(auth, request.model);
     const existing = request.conversationId
       ? await this.conversations.getSummary(auth, request.conversationId)
       : null;
@@ -82,7 +84,7 @@ export class ChatService {
       history,
     });
 
-    return { conversation, userMessage, citations, prompt, model };
+    return { conversation, userMessage, citations, prompt, model, keySource };
   }
 
   /** Phase 2 — streams the answer, then persists it with citations and token usage. */
@@ -117,6 +119,7 @@ export class ChatService {
           sources: turn.citations,
           // The model that actually answered (may be a fallback).
           model: chunk.model,
+          keySource: turn.keySource,
           promptTokens: chunk.usage?.promptTokens ?? null,
           completionTokens: chunk.usage?.completionTokens ?? null,
         });
@@ -131,6 +134,7 @@ export class ChatService {
             content: `${answer}\n\n_(response interrupted)_`,
             sources: turn.citations,
             model: turn.model.info.id,
+            keySource: turn.keySource,
           })
           .catch((e: unknown) => this.logger.error('Failed to save partial answer', e));
       }

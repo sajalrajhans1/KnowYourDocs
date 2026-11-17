@@ -14,7 +14,7 @@ A full-stack, AI-powered knowledge base. You write documents (Markdown or plain 
 > 🎥 **Loom: app walkthrough**: _link coming_
 > 🎥 **Loom: how I used AI to build it**: _link coming_
 
-**Features:** email/password auth with guest mode and onboarding · document CRUD with tags, search and a Markdown preview · **PDF / TXT / Markdown upload** (drag and drop) · background chunk → embed → store pipeline with live status · hybrid (vector + keyword) retrieval · streaming answers · clickable source citations · persistent conversation history · per-document chat scope · token-usage view · a provider-agnostic AI layer.
+**Features:** email/password auth with guest mode and onboarding · document CRUD with tags, search and a Markdown preview · **PDF / TXT / Markdown upload** (drag and drop) · background chunk → embed → store pipeline with live status · hybrid (vector + keyword) retrieval · streaming answers · clickable source citations · persistent conversation history · per-document chat scope · token-usage view · a provider-agnostic AI layer, with **bring-your-own-key** per user.
 
 ---
 
@@ -238,22 +238,33 @@ Things worth knowing:
 
 ---
 
+### Bring your own key (per-user providers)
+
+Operators configure providers in `.env`; **users** can also pick their own in **Settings**: OpenAI, Gemini, Groq, OpenRouter or Together AI, with a model and their own API key. Their chat answers then run on that key; everyone else uses the shared key with a daily fair-use limit (`SHARED_DAILY_ANSWER_LIMIT`, default 30). It's the same `ChatModel` abstraction, now resolved per request (`AiSettingsService.resolveChatModel`), so no chat code knows whose key it is.
+
+- **Encrypted at rest:** AES-256-GCM with a random IV per key and an auth tag, under a secret held only in the API's environment (`AI_KEY_ENCRYPTION_SECRET`). The database never sees a plaintext key; the browser only ever gets the last four characters back. Tampered or undecryptable values fail closed (that user falls back to the shared key).
+- **Validated before saving:** a tiny test request distinguishes a bad key, a bad model name and an unreachable provider, with a clear message for each.
+- **No SSRF:** users choose from built-in providers whose base URLs come from the server's presets; they can't point the API at arbitrary hosts (Ollama/custom stay operator-only).
+- **Embeddings stay shared**, deliberately: every stored vector must come from the same model for search to work, so a user's key only drives generation.
+- **Private by RLS** like every other table; each answer records `key_source` (`shared` / `own`), which is what the daily limit counts.
+
 ## API reference
 
 All routes are under `/api` and require `Authorization: Bearer <supabase access token>`, except `/health`.
 
-| Method               | Route                    |                                                                                  |
-| -------------------- | ------------------------ | -------------------------------------------------------------------------------- |
-| GET                  | `/health`                | Liveness plus the active chat and embedding model                                |
-| GET                  | `/documents?q=&tag=`     | List (search title/content, filter by tag)                                       |
-| POST                 | `/documents`             | Create (indexing starts in the background)                                       |
-| GET / PATCH / DELETE | `/documents/:id`         | Read / update (re-indexes if title or content changed) / delete (chunks cascade) |
-| POST                 | `/documents/upload`      | multipart `file` (PDF/TXT/MD, ≤10 MB) + optional `title`, `tags` → new document  |
-| POST                 | `/documents/:id/reindex` | Re-embed one document                                                            |
-| POST                 | `/documents/reindex`     | Re-embed all failed or outdated documents (after a model switch)                 |
-| POST                 | `/chat`                  | `{ message, conversationId?, documentIds? }` → SSE stream                        |
-| GET / PATCH / DELETE | `/conversations[/:id]`   | History, rename, delete                                                          |
-| GET                  | `/usage?days=30`         | Token usage per day and model                                                    |
+| Method               | Route                    |                                                                                    |
+| -------------------- | ------------------------ | ---------------------------------------------------------------------------------- |
+| GET                  | `/health`                | Liveness plus the active chat and embedding model                                  |
+| GET                  | `/documents?q=&tag=`     | List (search title/content, filter by tag)                                         |
+| POST                 | `/documents`             | Create (indexing starts in the background)                                         |
+| GET / PATCH / DELETE | `/documents/:id`         | Read / update (re-indexes if title or content changed) / delete (chunks cascade)   |
+| POST                 | `/documents/upload`      | multipart `file` (PDF/TXT/MD, ≤10 MB) + optional `title`, `tags` → new document    |
+| POST                 | `/documents/:id/reindex` | Re-embed one document                                                              |
+| POST                 | `/documents/reindex`     | Re-embed all failed or outdated documents (after a model switch)                   |
+| POST                 | `/chat`                  | `{ message, conversationId?, documentIds? }` → SSE stream                          |
+| GET / PATCH / DELETE | `/conversations[/:id]`   | History, rename, delete                                                            |
+| GET                  | `/usage?days=30`         | Token usage per day and model                                                      |
+| GET / PUT / DELETE   | `/ai-settings`           | The user's own provider key: status (last 4 only) / test + save encrypted / remove |
 
 Errors always look like `{ "error": { "code", "message", "details?" } }`. Rate limits are per user: 120 requests/min globally and 20/min for chat.
 
@@ -264,6 +275,7 @@ Errors always look like `{ "error": { "code", "message", "details?" } }`. Rate l
 **Production hardening**
 
 - **Durable ingestion queue** (Supabase Queues / pg-boss / Inngest). Jobs run in-process today; a restart mid-ingestion leaves a document `pending` until the user hits Retry. The `IngestionService.process` function is already queue-shaped.
+- **Managed key encryption (KMS)** with envelope encryption and key rotation, instead of one app-level secret; per-user spend caps on their own keys.
 - **Redis-backed rate limiting and caching** for multiple API replicas: shared throttler storage, a query-embedding cache, and semantic answer caching for repeated questions.
 - **Observability:** structured logs with request ids, OpenTelemetry traces around retrieval and generation, and per-stage latency (embed, search, first token, full answer).
 - **End-to-end tests:** API e2e against a local Supabase (`supabase start`), Playwright for the main flows, and CI running `pnpm check` on every PR.
