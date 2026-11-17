@@ -24,7 +24,7 @@ export default function DocumentsPage() {
     <div className="mx-auto max-w-4xl px-4 pt-16 pb-12 sm:px-6">
       <header className="mb-6 flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-[30px] leading-tight text-zinc-50">Your documents</h1>
+          <h1 className="font-serif text-[30px] leading-tight text-zinc-50">Your documents</h1>
           <p className="text-sm text-zinc-500">
             Everything you write here can be searched from chat.
           </p>

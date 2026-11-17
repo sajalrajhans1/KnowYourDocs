@@ -89,7 +89,7 @@ function LoginForm() {
   return (
     <>
       <div className="mb-8 text-center">
-        <h1 className="text-[28px] text-zinc-50">{title}</h1>
+        <h1 className="font-serif text-[28px] text-zinc-50">{title}</h1>
         <p className="mt-2 text-sm text-zinc-400">{subtitle}</p>
       </div>
 

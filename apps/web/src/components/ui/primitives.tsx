@@ -89,7 +89,7 @@ export function EmptyState({
       <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-raised text-zinc-400">
         {icon}
       </div>
-      <h3 className="text-xl text-zinc-50">{title}</h3>
+      <h3 className="font-serif text-xl text-zinc-50">{title}</h3>
       <p className="mt-2 max-w-sm text-sm leading-relaxed text-zinc-400">{description}</p>
       {action && <div className="mt-6">{action}</div>}
     </div>

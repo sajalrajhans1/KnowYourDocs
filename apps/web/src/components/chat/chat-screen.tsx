@@ -195,7 +195,7 @@ function Greeting() {
   return (
     <h1
       className={cn(
-        'mb-8 text-center text-[28px] leading-tight font-normal text-zinc-50 transition-opacity duration-300 sm:text-[32px]',
+        'mb-8 text-center font-serif text-[28px] leading-tight font-normal text-zinc-50 transition-opacity duration-300 sm:text-[32px]',
         text ? 'opacity-100' : 'opacity-0',
       )}
     >

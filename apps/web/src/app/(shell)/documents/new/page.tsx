@@ -19,7 +19,7 @@ export default function NewDocumentPage() {
       >
         <ArrowLeft className="h-4 w-4" /> Documents
       </Link>
-      <h1 className="mb-6 text-[30px] leading-tight text-zinc-50">New document</h1>
+      <h1 className="mb-6 font-serif text-[30px] leading-tight text-zinc-50">New document</h1>
       <DocumentEditor
         submitLabel="Create document"
         saving={create.isPending}
