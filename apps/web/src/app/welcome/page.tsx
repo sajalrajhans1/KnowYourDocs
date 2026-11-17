@@ -52,7 +52,7 @@ export default function WelcomePage() {
 
   return (
     <AuthLayout
-      image="/auth/welcome.jpg"
+      image="/auth/welcome.webp"
       back={false}
       caption={
         step === 'name'

@@ -17,7 +17,7 @@ export function AuthLayout({
   back = true,
   children,
 }: {
-  /** e.g. "/auth/login.jpg" */
+  /** e.g. "/auth/login.webp" */
   image: string;
   caption: string;
   back?: boolean;
@@ -31,10 +31,11 @@ export function AuthLayout({
           style={{
             backgroundImage: `url(${image}), radial-gradient(120% 90% at 20% 15%, #3b4a63 0%, transparent 60%), radial-gradient(90% 80% at 85% 90%, #2f3d55 0%, transparent 55%), linear-gradient(160deg, #2d3240 0%, #23262d 100%)`,
             backgroundSize: 'cover, auto, auto, auto',
-            backgroundPosition: 'center',
+            backgroundPosition: 'center 30%',
           }}
         >
-          {/* Soft fade at the bottom so the caption always reads. */}
+          {/* Soft fades top and bottom so the logo and caption read on any image. */}
+          <div className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-black/45 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black/45 to-transparent" />
           <div className="absolute top-6 left-6 flex items-center gap-2 text-zinc-50">
             <LogoMark className="h-8 w-8" />

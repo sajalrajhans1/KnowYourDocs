@@ -154,7 +154,7 @@ function LoginScreen() {
 
   return (
     <AuthLayout
-      image={mode === 'signup' ? '/auth/signup.jpg' : '/auth/login.jpg'}
+      image={mode === 'signup' ? '/auth/signup.webp' : '/auth/login.webp'}
       caption={
         mode === 'signup'
           ? 'Bring your notes, policies and PDFs. Ask anything, and see exactly where each answer came from.'
