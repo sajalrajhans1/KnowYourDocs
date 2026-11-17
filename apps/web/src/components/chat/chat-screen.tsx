@@ -1,6 +1,6 @@
 'use client';
 
-import { FileText, Plus, X } from 'lucide-react';
+import { FileText, Loader2, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -9,6 +9,7 @@ import { PromptInput } from '@/components/ui/ai-chat-input';
 import { preloadMarkdown } from '@/components/markdown-lazy';
 import { ErrorNote, Spinner } from '@/components/ui/primitives';
 import { useChat } from '@/hooks/use-chat';
+import { useFileUpload } from '@/hooks/use-file-upload';
 import { useAuth } from '@/lib/auth';
 import { pickGreeting } from '@/lib/greeting';
 import { firstName } from '@/lib/profile';
@@ -34,6 +35,10 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
   const suggested = searchParams.get('q') ?? '';
   const { data: scopedDoc } = useDocument(scopedDocId);
   const { modelId, models, select } = useSelectedModel();
+  // "+" in the input: upload a file, then scope this chat to it.
+  const fileUpload = useFileUpload({
+    onUploaded: (doc) => router.replace(`${pathname}?doc=${doc.id}`),
+  });
 
   const conversation = useConversation(conversationId);
   const chat = useChat(conversationId, conversation.data?.messages);
@@ -78,9 +83,28 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
     ? `Ask about “${scopedDoc.title}”`
     : 'Ask anything about your documents';
 
-  // Bottom-left of the open input: the model picker, plus the document scope if any.
+  // Bottom-left of the open input: attach a file, the model picker, and the
+  // document scope if any.
+  const scopedIndexing =
+    scopedDoc?.ingestionStatus === 'pending' || scopedDoc?.ingestionStatus === 'processing';
   const hint = (
     <div className="flex min-w-0 items-center gap-1">
+      <input {...fileUpload.input} />
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={fileUpload.openPicker}
+        disabled={fileUpload.isUploading}
+        aria-label="Upload a file to ask about"
+        title="Upload a PDF, TXT or Markdown file"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-hover hover:text-zinc-100 disabled:opacity-50"
+      >
+        {fileUpload.isUploading ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <Plus className="h-4 w-4" />
+        )}
+      </button>
       <ModelPicker modelId={modelId} models={models} onSelect={select} />
       {scopedDocId && (
         <span className="flex min-w-0 items-center gap-1.5 border-l border-line pl-2.5 text-zinc-400">
@@ -91,6 +115,11 @@ function ChatScreenInner({ conversationId }: { conversationId?: string }) {
           >
             {scopedDoc?.title ?? 'this document'}
           </Link>
+          {scopedIndexing && (
+            <span className="flex shrink-0 items-center gap-1 text-zinc-500">
+              <Loader2 className="h-3 w-3 animate-spin" /> indexing…
+            </span>
+          )}
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}

@@ -172,7 +172,7 @@ export default function LoginPage() {
       </Link>
       <div className="relative w-full max-w-sm">
         <Link href="/" className="mb-8 flex items-center justify-center gap-2 text-zinc-50">
-          <LogoMark className="h-7 w-7" />
+          <LogoMark className="h-8 w-8" />
           <span className="text-lg font-semibold tracking-tight">KnowYourDocs</span>
         </Link>
         <Suspense>

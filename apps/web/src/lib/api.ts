@@ -48,7 +48,8 @@ async function request(
   mode: AuthMode = 'session',
 ): Promise<Response> {
   const headers = {
-    ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+    // JSON bodies only; FormData sets its own multipart boundary header.
+    ...(typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}),
     ...(await authHeaders(mode)),
     ...init.headers,
   };
@@ -88,6 +89,14 @@ export const api = {
       json<DocumentDetail>('/documents', { method: 'POST', body: JSON.stringify(body) }, 'ensure'),
     update: (id: string, body: UpdateDocumentInput) =>
       json<DocumentDetail>(`/documents/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    /** PDF, TXT or Markdown; the API extracts the text into a new document. */
+    upload: (file: File, fields: { title?: string; tags?: string[] } = {}) => {
+      const form = new FormData();
+      form.append('file', file);
+      if (fields.title) form.append('title', fields.title);
+      if (fields.tags?.length) form.append('tags', fields.tags.join(','));
+      return json<DocumentDetail>('/documents/upload', { method: 'POST', body: form }, 'ensure');
+    },
     remove: (id: string) => json<void>(`/documents/${id}`, { method: 'DELETE' }),
     reindex: (id: string) =>
       json<{ queued: number }>(`/documents/${id}/reindex`, { method: 'POST' }),

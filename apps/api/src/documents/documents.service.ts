@@ -1,5 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
 import {
+  Injectable,
+  NotFoundException,
+  PayloadTooLargeException,
+  UnprocessableEntityException,
+  UnsupportedMediaTypeException,
+} from '@nestjs/common';
+import {
+  DOCUMENT_LIMITS,
+  type UploadDocumentFields,
   type CreateDocumentBody,
   type DocumentDetail,
   type DocumentSummary,
@@ -9,6 +17,7 @@ import {
 import { type AuthContext } from '../auth/auth';
 import { IngestionService } from '../ingestion/ingestion.service';
 import { unwrap } from '../supabase/db';
+import { detectFileKind, ExtractionError, extractText, titleFromFilename } from './file-extraction';
 import {
   DETAIL_COLUMNS,
   type DocumentRow,
@@ -148,6 +157,49 @@ export class DocumentsService {
       this.ingestion.enqueue(auth.db, { documentId: row.id, contentHash });
     }
     return { queued: targets.length };
+  }
+
+  /**
+   * File -> text -> regular document. From here it's identical to a typed
+   * document: same chunking, embeddings, retrieval and citations. Only the
+   * extracted text is kept (no file storage), with source = 'upload'.
+   */
+  async createFromUpload(
+    auth: AuthContext,
+    file: { originalname: string; buffer: Buffer },
+    fields: UploadDocumentFields,
+  ): Promise<DocumentDetail> {
+    const bytes = new Uint8Array(file.buffer);
+    const kind = detectFileKind(file.originalname, bytes);
+    if (!kind) {
+      throw new UnsupportedMediaTypeException({
+        code: 'unsupported_file',
+        message: 'Upload a PDF, TXT or Markdown file.',
+      });
+    }
+
+    let content: string;
+    try {
+      content = await extractText(kind, bytes);
+    } catch (error) {
+      if (error instanceof ExtractionError) {
+        throw new UnprocessableEntityException({ code: error.code, message: error.message });
+      }
+      throw error;
+    }
+
+    if (content.length > DOCUMENT_LIMITS.contentMax) {
+      throw new PayloadTooLargeException({
+        code: 'too_much_text',
+        message: `This file has ${content.length.toLocaleString('en')} characters of text; the limit is ${DOCUMENT_LIMITS.contentMax.toLocaleString('en')}.`,
+      });
+    }
+
+    return this.create(
+      auth,
+      { title: fields.title || titleFromFilename(file.originalname), content, tags: fields.tags },
+      'upload',
+    );
   }
 
   private fingerprint(title: string, content: string, salt = ''): string {

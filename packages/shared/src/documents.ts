@@ -64,3 +64,34 @@ export interface DocumentDetail extends DocumentSummary {
   embeddingModel: string | null;
   indexedAt: string | null;
 }
+
+/** File upload: the API extracts text and stores it as a regular document. */
+export const UPLOAD_LIMITS = {
+  maxBytes: 10 * 1024 * 1024,
+  extensions: ['.pdf', '.txt', '.md', '.markdown'],
+  /** For <input type="file" accept>. */
+  accept: '.pdf,.txt,.md,.markdown,application/pdf,text/plain,text/markdown',
+} as const;
+
+/** Optional multipart fields sent alongside the file. */
+export const uploadDocumentFieldsSchema = z.object({
+  title: z.string().trim().max(DOCUMENT_LIMITS.titleMax).optional(),
+  /** Comma-separated, as multipart fields are plain strings. */
+  tags: z
+    .string()
+    .optional()
+    .transform((v) =>
+      (v ?? '')
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
+    )
+    .pipe(tagsSchema),
+});
+export type UploadDocumentFields = z.output<typeof uploadDocumentFieldsSchema>;
+
+/** True when the filename has an extension the upload endpoint accepts. */
+export function hasAllowedExtension(filename: string): boolean {
+  const lower = filename.toLowerCase();
+  return UPLOAD_LIMITS.extensions.some((ext) => lower.endsWith(ext));
+}

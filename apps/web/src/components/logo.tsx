@@ -4,6 +4,10 @@ import { cn } from '@/lib/utils';
  * KnowYourDocs mark: a page whose corner peels away into a spark, the moment
  * a document turns into an answer. Vector, so it stays crisp at any size; the
  * tile version lives in app/icon.svg (favicon).
+ *
+ * The viewBox is centred on the *page*, not the whole drawing: the spark pokes
+ * above it, so centring the full bounds made the page sit low and any text
+ * beside the mark looked too high. The spark still fits inside the frame.
  */
 export function LogoMark({ className }: { className?: string }) {
   // Fixed ids: every copy uses identical gradients, so sharing them is safe and
@@ -12,7 +16,7 @@ export function LogoMark({ className }: { className?: string }) {
   const band = 'kyd-logo-band';
 
   return (
-    <svg viewBox="285 228 760 760" aria-hidden="true" className={cn('h-7 w-7 shrink-0', className)}>
+    <svg viewBox="215 245 880 880" aria-hidden="true" className={cn('h-8 w-8 shrink-0', className)}>
       <defs>
         <linearGradient
           id={spark}

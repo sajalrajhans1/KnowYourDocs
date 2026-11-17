@@ -14,7 +14,7 @@ A full-stack, AI-powered knowledge base. You write documents (Markdown or plain 
 > 🎥 **Loom: app walkthrough**: _link coming_
 > 🎥 **Loom: how I used AI to build it**: _link coming_
 
-**Features:** email/password auth · document CRUD with tags, search and a Markdown preview · background chunk → embed → store pipeline with live status · hybrid (vector + keyword) retrieval · streaming answers · clickable source citations · persistent conversation history · per-document chat scope · token-usage view · a provider-agnostic AI layer.
+**Features:** email/password auth with guest mode and onboarding · document CRUD with tags, search and a Markdown preview · **PDF / TXT / Markdown upload** (drag and drop) · background chunk → embed → store pipeline with live status · hybrid (vector + keyword) retrieval · streaming answers · clickable source citations · persistent conversation history · per-document chat scope · token-usage view · a provider-agnostic AI layer.
 
 ---
 
@@ -159,6 +159,8 @@ Vector search finds paraphrases; Postgres full-text search rescues exact terms (
 
 Each chunk keeps its heading path. What gets **embedded** is `Document: <title> / Section: <A > B> / <text>` (a "contextual chunk header"), so a chunk that says "it was approved" still carries what "it" is. The raw text is what's stored and shown. Sizes are measured in characters so the chunker stays tokenizer- and provider-agnostic.
 
+**File upload** (`apps/api/src/documents/file-extraction.ts`). PDF, TXT and Markdown up to 10 MB become ordinary documents, so they share the chunking, embedding, retrieval and citations above. The file type is decided from the bytes (the `%PDF-` signature, or valid UTF-8 for text), never from the browser's MIME type. PDFs are read with pdf.js (via `unpdf`: pure JS, no native dependencies) and get a `## Page n` heading per page, so chunks never straddle pages and citations show the page. Hard-wrapped lines are re-joined into sentences and hyphenated breaks mended. Scanned or password-protected PDFs get a specific message; other failures surface as logged 500s rather than a misleading "your file is broken". Only the extracted text is stored.
+
 **Prompt construction** (`packages/rag/src/prompt.ts`).
 
 - The system prompt is static (cache-friendly).
@@ -246,6 +248,7 @@ All routes are under `/api` and require `Authorization: Bearer <supabase access 
 | GET                  | `/documents?q=&tag=`     | List (search title/content, filter by tag)                                       |
 | POST                 | `/documents`             | Create (indexing starts in the background)                                       |
 | GET / PATCH / DELETE | `/documents/:id`         | Read / update (re-indexes if title or content changed) / delete (chunks cascade) |
+| POST                 | `/documents/upload`      | multipart `file` (PDF/TXT/MD, ≤10 MB) + optional `title`, `tags` → new document  |
 | POST                 | `/documents/:id/reindex` | Re-embed one document                                                            |
 | POST                 | `/documents/reindex`     | Re-embed all failed or outdated documents (after a model switch)                 |
 | POST                 | `/chat`                  | `{ message, conversationId?, documentIds? }` → SSE stream                        |
@@ -274,7 +277,8 @@ Errors always look like `{ "error": { "code", "message", "details?" } }`. Rate l
 
 **Product**
 
-- **File upload** (PDF/DOCX/TXT) feeding the same ingestion pipeline (the `source` column already exists).
+- **OCR for scanned PDFs** (e.g. Tesseract or a vision model) and **DOCX** support; today a PDF without a text layer is rejected with a clear message.
+- **Keep the original file** in Supabase Storage (per-user bucket with RLS) so uploads can be downloaded and re-processed with a better extractor later.
 - **Sharing and permissions:** workspaces with roles, expressed as RLS policies on a membership table.
 - **Generated DB types** (`supabase gen types`) instead of hand-written row interfaces.
 - **Model and cost settings in the UI**, with per-user quotas.

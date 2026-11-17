@@ -1,12 +1,13 @@
 'use client';
 
 import { DOCUMENT_LIMITS } from '@kb/shared';
-import { ArrowLeft, ArrowRight, FileText, PenLine, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FileText, FileUp, PenLine, Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { LogoMark } from '@/components/logo';
 import { Button, ErrorNote, Input, Label, Spinner, Textarea } from '@/components/ui/primitives';
+import { useFileUpload } from '@/hooks/use-file-upload';
 import { useAuth } from '@/lib/auth';
 import { displayName, NAME_MAX, needsOnboarding, updateProfile } from '@/lib/profile';
 import { useCreateDocument } from '@/lib/queries';
@@ -56,7 +57,7 @@ export default function WelcomePage() {
       />
       <div className="relative w-full max-w-md">
         <div className="mb-8 flex items-center justify-between">
-          <LogoMark className="h-8 w-8" />
+          <LogoMark className="h-9 w-9" />
           <Progress step={step} />
         </div>
 
@@ -157,6 +158,10 @@ function DocumentStep({
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [skipping, setSkipping] = useState(false);
+  // Uploaded files open a chat scoped to that document.
+  const fileUpload = useFileUpload({
+    onUploaded: (doc) => void onFinish(`/?doc=${doc.id}`),
+  });
 
   function addSample() {
     create.mutate(SAMPLE_DOCUMENT, {
@@ -186,11 +191,19 @@ function DocumentStep({
     <div className="animate-fade-up">
       <h1 className="font-serif text-[30px] leading-tight text-zinc-50">Add your first document</h1>
       <p className="mt-2 text-sm text-zinc-400">
-        Answers come from what you add. Paste some notes, or start with a sample.
+        Answers come from what you add. Upload a file, paste some notes, or start with a sample.
       </p>
 
       {mode === 'choose' ? (
         <div className="mt-8 grid gap-3">
+          <input {...fileUpload.input} />
+          <ChoiceCard
+            icon={<FileUp className="h-5 w-5" />}
+            title="Upload a file"
+            description="A PDF, TXT or Markdown file up to 10 MB. We’ll pull out the text."
+            onClick={fileUpload.openPicker}
+            loading={fileUpload.isUploading}
+          />
           <ChoiceCard
             icon={<PenLine className="h-5 w-5" />}
             title="Write or paste a document"

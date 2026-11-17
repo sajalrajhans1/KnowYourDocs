@@ -56,6 +56,18 @@ export function useCreateDocument() {
   });
 }
 
+export function useUploadDocument() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file, tags }: { file: File; tags?: string[] }) =>
+      api.documents.upload(file, { tags }),
+    onSuccess: (doc) => {
+      qc.setQueryData(keys.document(doc.id), doc);
+      void qc.invalidateQueries({ queryKey: keys.documents });
+    },
+  });
+}
+
 export function useUpdateDocument(id: string) {
   const qc = useQueryClient();
   return useMutation({
