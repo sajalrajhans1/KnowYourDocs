@@ -11,8 +11,8 @@ A full-stack, AI-powered knowledge base. You write documents (Markdown or plain 
 | **AI**       | OpenAI SDK against _any_ OpenAI-compatible provider (Gemini by default; OpenAI, Groq, Together, OpenRouter, Ollama, custom) |
 
 > 🌐 **Live demo: [knowyourdocs.vercel.app](https://knowyourdocs.vercel.app)** (sign up with any email; the API runs on Render's free plan, so the first request after idle can take ~50 s to wake it)
-> 🎥 **Loom: app walkthrough**: _link coming_
-> 🎥 **Loom: how I used AI to build it**: _link coming_
+> 🎥 **Loom: app walkthrough**: https://www.loom.com/share/4ce83188ebd640d08f858ec9b46bd26f
+> 🎥 **Loom: how I used AI to build it**: https://www.loom.com/share/273651c60dc94a4b8e96f44c048271c3
 
 **Features:** email/password auth with guest mode and onboarding · document CRUD with tags, search and a Markdown preview · **PDF / TXT / Markdown upload** (drag and drop) · background chunk → embed → store pipeline with live status · hybrid (vector + keyword) retrieval · streaming answers · clickable source citations · persistent conversation history (rename, pin, delete) · an assistant that stays on the user's documents (declines off-topic requests, guides empty libraries) · per-document chat scope · token-usage view · a provider-agnostic AI layer, with **bring-your-own-key** per user.
 
@@ -304,4 +304,4 @@ Errors always look like `{ "error": { "code", "message", "details?" } }`. Rate l
 
 ## How AI tools were used
 
-Built with Claude Code as a pair programmer. I set the architecture, data model, security model and RAG strategy, and the AI drafted implementations. I then reviewed, typechecked, linted and tested each step, and adjusted where the drafts were wrong (for example: CJS/ESM package exports for NestJS, a race in the semaphore, Zod 4 typing). See the second Loom for the workflow.
+Built with Claude Code as a pair programmer. I set the architecture, data model, security model and RAG strategy, and the AI drafted implementations. I then reviewed, typechecked, linted and tested each step, and adjusted where the drafts were wrong (for example: CJS/ESM package exports for NestJS, a race in the semaphore, Zod 4 typing). See the [second Loom](https://www.loom.com/share/273651c60dc94a4b8e96f44c048271c3) for the workflow.
