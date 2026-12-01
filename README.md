@@ -1,6 +1,8 @@
-# Knowledge Base: documents + RAG chat
+# KnowYourDocs
 
-A full-stack, AI-powered knowledge base. You write documents (Markdown or plain text) and ask questions about them in a chat. Answers stream in, cite the passages they came from, and are grounded only in **your** documents.
+**Ask your documents anything. Every answer comes with its sources.**
+
+KnowYourDocs is a full-stack, AI-powered knowledge base I built. Upload PDFs or write notes, then ask questions about them in a chat. Answers stream in, cite the exact passages they came from, and are grounded only in **your** documents. Anything off-topic is politely declined.
 
 |              |                                                                                                                             |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------- |
@@ -10,9 +12,7 @@ A full-stack, AI-powered knowledge base. You write documents (Markdown or plain 
 | **Database** | Supabase Postgres + pgvector (HNSW) + Supabase Auth + Row Level Security                                                    |
 | **AI**       | OpenAI SDK against _any_ OpenAI-compatible provider (Gemini by default; OpenAI, Groq, Together, OpenRouter, Ollama, custom) |
 
-> 🌐 **Live demo: [knowyourdocs.vercel.app](https://knowyourdocs.vercel.app)** (sign up with any email; the API runs on Render's free plan, so the first request after idle can take ~50 s to wake it)
-> 🎥 **Loom: app walkthrough**: https://www.loom.com/share/4ce83188ebd640d08f858ec9b46bd26f
-> 🎥 **Loom: how I used AI to build it**: https://www.loom.com/share/273651c60dc94a4b8e96f44c048271c3
+> 🌐 **Live demo: [knowyourdocs.vercel.app](https://knowyourdocs.vercel.app)**. Try it as a guest or sign up with any email. The API runs on Render's free plan, so the first request after a quiet spell can take ~50 s while it wakes up.
 
 **Features:** email/password auth with guest mode and onboarding · document CRUD with tags, search and a Markdown preview · **PDF / TXT / Markdown upload** (drag and drop) · background chunk → embed → store pipeline with live status · hybrid (vector + keyword) retrieval · streaming answers · clickable source citations · persistent conversation history (rename, pin, delete) · an assistant that stays on the user's documents (declines off-topic requests, guides empty libraries) · per-document chat scope · token-usage view · a provider-agnostic AI layer, with **bring-your-own-key** per user.
 
@@ -23,7 +23,7 @@ A full-stack, AI-powered knowledge base. You write documents (Markdown or plain 
 **Prerequisites:** Node ≥ 22 (24 LTS recommended; `nvm use`), pnpm 10 (`corepack enable`), a free [Supabase](https://supabase.com) project, and an API key for any supported AI provider. A free [Google AI Studio key](https://aistudio.google.com/apikey) covers both chat and embeddings.
 
 ```bash
-git clone <repo> && cd <repo>
+git clone https://github.com/sajalrajhans1/KnowYourDocs.git && cd KnowYourDocs
 pnpm bootstrap          # installs deps, creates .env, builds shared packages
 ```
 
@@ -58,7 +58,7 @@ pnpm bootstrap          # installs deps, creates .env, builds shared packages
 | API (`apps/api`) | **Render** (or Railway/Fly) | New → Blueprint, pick this repo; `render.yaml` defines build, start, health check and env vars. Set `WEB_ORIGIN` to the Vercel URL                                                        |
 | Database         | **Supabase**                | `pnpm db:push`, then add the Vercel URL to Auth → URL Configuration (Site URL + redirect URLs)                                                                                            |
 
-The API deliberately doesn't run on serverless functions: ingestion keeps working _after_ the HTTP response returns, and chat holds a streaming connection open. Both need a long-lived process (or, at scale, a durable queue; see "What I'd improve").
+The API deliberately doesn't run on serverless functions: ingestion keeps working _after_ the HTTP response returns, and chat holds a streaming connection open. Both need a long-lived process (or, at scale, a durable queue; see the Roadmap).
 
 ---
 
@@ -275,7 +275,9 @@ Errors always look like `{ "error": { "code", "message", "details?" } }`. Rate l
 
 ---
 
-## What I'd improve with more time
+## Roadmap
+
+Where I'd take it next.
 
 **Production hardening**
 
@@ -302,6 +304,12 @@ Errors always look like `{ "error": { "code", "message", "details?" } }`. Rate l
 
 ---
 
-## How AI tools were used
+## How it was built
 
-Built with Claude Code as a pair programmer. I set the architecture, data model, security model and RAG strategy, and the AI drafted implementations. I then reviewed, typechecked, linted and tested each step, and adjusted where the drafts were wrong (for example: CJS/ESM package exports for NestJS, a race in the semaphore, Zod 4 typing). See the [second Loom](https://www.loom.com/share/273651c60dc94a4b8e96f44c048271c3) for the workflow.
+I built KnowYourDocs with Claude Code as a pair programmer. I owned the architecture, data model, security model and RAG strategy; the AI drafted implementations from short briefs. Every step was reviewed, typechecked, linted, tested and clicked through in a real browser before it shipped, and I corrected the drafts where they were wrong (for example: CJS/ESM package exports for NestJS, a race in the semaphore, Zod 4 typing, and a dependency-injection gap that crashed the API on boot, which is why `pnpm check` now includes a boot check).
+
+---
+
+## License
+
+[MIT](LICENSE) © 2026 Sajal Rajhans

@@ -1,7 +1,8 @@
 {
-  "name": "goodspeed-knowledge-base",
+  "name": "knowyourdocs",
   "private": true,
-  "description": "AI-powered knowledge base: documents + RAG chat. Turborepo monorepo (Next.js, NestJS, Supabase/pgvector).",
+  "license": "MIT",
+  "description": "KnowYourDocs: an AI-powered knowledge base. Ask your documents anything, with cited answers. Turborepo (Next.js, NestJS, Supabase + pgvector).",
   "packageManager": "pnpm@10.26.1",
   "engines": {
     "node": ">=22.0.0"
